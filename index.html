@@ -697,16 +697,35 @@
 
 
     .video-icon-btn {
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      background: rgba(14, 14, 16, 0.72);
-      border: 1px solid rgba(255,255,255,0.16);
-      backdrop-filter: blur(8px);
-      color: #FFFFFF;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      gap: 5px;
+      min-height: 30px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(14, 14, 16, 0.84);
+      border: 1px solid rgba(255, 214, 0, 0.5);
+      backdrop-filter: blur(8px);
+      color: #FFD600;
+      font-family: var(--font-body);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    }
+
+    .video-icon-btn.is-on {
+      border-color: rgba(74, 222, 128, 0.48);
+      color: #4ADE80;
+    }
+
+    .video-icon-btn:hover {
+      background: rgba(24, 24, 28, 0.94);
     }
 
     .video-center-hud {
@@ -1950,7 +1969,7 @@
               <div id="phaseBadge" class="phase-badge phase-open">BETTING OPEN (4s)</div>
               <div class="video-top-right">
                 <button type="button" id="muteToggleBtn" class="video-icon-btn" aria-label="Toggle video sound">
-                  <svg id="muteIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+                  <span id="muteToggleLabel">🔇 Tap for Sound</span>
                 </button>
               </div>
             </div>
@@ -2755,6 +2774,8 @@
       let currentVideoObj = null;
       let activeVideoBlobUrl = null;
       let videoUsingFallbackClock = true;
+      let userHasInteracted = false;
+      let userExplicitlyMuted = false;
       let lastFrameTs = 0;
       let virtualClock = 0;
       let crashHoldTimer = null;
@@ -3941,21 +3962,80 @@
         videoEl.style.opacity = '0';
         videoEl.src = targetSrc;
         videoEl.load();
+        playVideoWithPreferredAudio(videoEl, true);
+      }
+
+      function updateSoundToggleUI(isMuted) {
+        const btn = document.getElementById('muteToggleBtn');
+        const label = document.getElementById('muteToggleLabel');
+        if (!btn || !label) return;
+        if (isMuted) {
+          btn.classList.remove('is-on');
+          label.textContent = '🔇 Tap for Sound';
+          btn.setAttribute('aria-pressed', 'false');
+        } else {
+          btn.classList.add('is-on');
+          label.textContent = '🔊 Sound On';
+          btn.setAttribute('aria-pressed', 'true');
+        }
+      }
+
+      function playVideoWithPreferredAudio(videoEl, restart) {
+        if (!videoEl) return;
         try {
-          videoEl.currentTime = 0;
+          if (restart) videoEl.currentTime = 0;
+          const wantsSound = userHasInteracted && !userExplicitlyMuted;
+          videoEl.volume = 1.0;
+          if (wantsSound) {
+            videoEl.muted = false;
+            videoEl.removeAttribute('muted');
+          } else if (userExplicitlyMuted) {
+            videoEl.muted = true;
+          }
+          updateSoundToggleUI(videoEl.muted);
           const p = videoEl.play();
-          if (p && p.catch) p.catch(() => {});
+          if (p && p.catch) {
+            p.catch(() => {
+              // Fallback to muted autoplay so visuals keep running until user interaction
+              videoEl.muted = true;
+              updateSoundToggleUI(true);
+              const mp = videoEl.play();
+              if (mp && mp.catch) mp.catch(() => {});
+            });
+          }
         } catch (e) {}
+      }
+
+      function unlockVideoAudio() {
+        const v = document.getElementById('gameVideo');
+        userHasInteracted = true;
+        if (!v || userExplicitlyMuted) return;
+        v.muted = false;
+        v.volume = 1.0;
+        v.removeAttribute('muted');
+        if (roundState !== 'CRASHED' && v.src && v.paused) {
+          const p = v.play();
+          if (p && p.catch) {
+            p.catch(() => {
+              v.muted = true;
+              updateSoundToggleUI(true);
+            });
+          }
+        }
+        updateSoundToggleUI(v.muted);
       }
 
       function setupVideoListeners() {
         const videoEl = document.getElementById('gameVideo');
+        updateSoundToggleUI(videoEl.muted);
+        videoEl.addEventListener('volumechange', () => {
+          updateSoundToggleUI(videoEl.muted);
+        });
         videoEl.addEventListener('canplay', () => {
           videoUsingFallbackClock = false;
           videoEl.style.opacity = '1';
           if (roundState !== 'CRASHED') {
-            const p = videoEl.play();
-            if (p && p.catch) p.catch(() => {});
+            playVideoWithPreferredAudio(videoEl, false);
           }
         });
         videoEl.addEventListener('playing', () => {
@@ -4044,11 +4124,7 @@
           document.getElementById('crashRuleNote').textContent = 'Betting Window: 4.0s';
           const videoEl = document.getElementById('gameVideo');
           if (videoEl.src) {
-            try {
-              videoEl.currentTime = 0;
-              const p = videoEl.play();
-              if (p && p.catch) p.catch(() => {});
-            } catch (e) {}
+            playVideoWithPreferredAudio(videoEl, true);
           }
         }
         updateGameHUD();
@@ -5079,12 +5155,41 @@
           renderSupportTickets();
         });
 
-        document.getElementById('muteToggleBtn').addEventListener('click', () => {
+        // Auto-unmute video on the user's very first interaction anywhere on the page
+        const onFirstInteraction = (e) => {
+          if (e.target && e.target.closest && e.target.closest('#muteToggleBtn')) return;
+          if (!userHasInteracted) {
+            unlockVideoAudio();
+          } else if (!userExplicitlyMuted) {
+            const v = document.getElementById('gameVideo');
+            if (v && v.muted && v.src && roundState !== 'CRASHED') {
+              unlockVideoAudio();
+            }
+          }
+        };
+        ['click', 'pointerdown', 'touchstart', 'keydown'].forEach(evtName => {
+          document.addEventListener(evtName, onFirstInteraction, { capture: true, passive: true });
+        });
+
+        document.getElementById('muteToggleBtn').addEventListener('click', (e) => {
+          e.stopPropagation();
           const v = document.getElementById('gameVideo');
-          v.muted = !v.muted;
-          document.getElementById('muteIcon').innerHTML = v.muted
-            ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>'
-            : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>';
+          if (!v) return;
+          userHasInteracted = true;
+          if (v.muted) {
+            userExplicitlyMuted = false;
+            v.muted = false;
+            v.volume = 1.0;
+            v.removeAttribute('muted');
+            if (roundState !== 'CRASHED' && v.src) {
+              const p = v.play();
+              if (p && p.catch) p.catch(() => {});
+            }
+          } else {
+            userExplicitlyMuted = true;
+            v.muted = true;
+          }
+          updateSoundToggleUI(v.muted);
         });
 
         // Wallet events
