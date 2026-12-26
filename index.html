@@ -1,0 +1,5107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Aviator</title>
+  <meta name="description" content="Aviator — mobile-first video-sync crash game with Aviator Wallet, UPI QR deposits, instant withdrawals, referral bonuses, and admin control dashboard." />
+  <meta property="og:title" content="Aviator" />
+  <meta property="og:description" content="Play Aviator with real-time video-sync gameplay, instant Aviator Wallet transfers, and 20% referral bonuses." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Lobster&family=Montserrat:wght@500;600;700;800&family=Pacifico&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-base: #0E0E10;
+      --bg-surface: #16171B;
+      --bg-elevated: #1F2026;
+      --bg-input: #111216;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text-primary: #F5F6F8;
+      --text-secondary: #A1A6B3;
+      --text-muted: #6E7382;
+      --aviator-red: #E51E3E;
+      --yellow: #FFD600;
+      --yellow-hover: #E6C100;
+      --green: #28A745;
+      --green-hover: #218838;
+      --orange: #F39C12;
+      --orange-hover: #D68910;
+      --locked: #3A3B3C;
+      --crash: #DC3545;
+      --royal-start: #1E3A8A;
+      --royal-end: #2563EB;
+      --navy-card: #0F1C34;
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 16px;
+      --radius-xl: 20px;
+      --font-script: 'Lobster', 'Pacifico', cursive;
+      --font-display: 'Montserrat', 'Inter', system-ui, -apple-system, sans-serif;
+      --font-body: 'Inter', 'Montserrat', system-ui, -apple-system, sans-serif;
+      --font-mono: 'Inter', 'Montserrat', system-ui, -apple-system, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      font-size: 15px;
+      line-height: 1.5;
+      min-height: 100vh;
+      max-width: 100vw;
+      overflow-x: hidden;
+      box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+      transition: transform 0.12s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.15s ease, opacity 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--yellow);
+      outline-offset: 2px;
+    }
+
+    .hidden { display: none !important; }
+    .tabular { font-variant-numeric: tabular-nums; font-family: var(--font-mono); }
+    .font-display { font-family: var(--font-display); }
+    .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 99px; }
+
+    /* Toast Stack */
+    #toastContainer {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: min(92vw, 400px);
+      pointer-events: none;
+    }
+
+    .toast {
+      background: #1B1D24;
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 11px 15px;
+      font-size: 13.5px;
+      font-weight: 500;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      animation: toastIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      pointer-events: auto;
+    }
+
+    .toast.success { border-color: rgba(40, 167, 69, 0.55); background: #122117; }
+    .toast.error { border-color: rgba(220, 53, 69, 0.55); background: #261215; }
+    .toast.warning { border-color: rgba(255, 214, 0, 0.55); background: #232010; }
+    .toast svg { flex-shrink: 0; }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(-10px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* ============ AUTH SCREEN ============ */
+    .auth-screen {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      background:
+        radial-gradient(600px circle at 50% -10%, rgba(229, 30, 62, 0.16), transparent 60%),
+        radial-gradient(500px circle at 100% 100%, rgba(255, 214, 0, 0.06), transparent 55%),
+        var(--bg-base);
+    }
+
+    .auth-brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 24px;
+      text-align: center;
+    }
+
+    .auth-brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .auth-brand h1 {
+      font-family: var(--font-display);
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .auth-brand h1 span {
+      color: var(--aviator-red);
+      font-style: italic;
+    }
+
+    .auth-brand p {
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      max-width: 320px;
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+      margin-bottom: 20px;
+    }
+
+    .auth-tab {
+      min-height: 44px;
+      border-radius: 9px;
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .auth-tab.active {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .field label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .field-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input {
+      width: 100%;
+      min-height: 46px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: 11px;
+      padding: 0 14px;
+      color: var(--text-primary);
+      font-size: 14.5px;
+      transition: border-color 0.15s ease;
+    }
+
+    .input::placeholder { color: var(--text-muted); }
+    .input:focus { border-color: var(--yellow); outline: none; }
+
+    textarea.input {
+      padding: 12px 14px;
+      min-height: 82px;
+      resize: vertical;
+    }
+
+    .input-action-btn {
+      position: absolute;
+      right: 8px;
+      min-width: 36px;
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+      border-radius: 8px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      min-height: 48px;
+      border-radius: 12px;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 15.5px;
+      letter-spacing: 0.01em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      white-space: nowrap;
+      padding: 0 18px;
+    }
+
+    .btn-yellow { background: var(--yellow); color: #0E0E10; }
+    .btn-yellow:hover:not(:disabled) { background: var(--yellow-hover); }
+    .btn-green { background: var(--green); color: #FFFFFF; }
+    .btn-green:hover:not(:disabled) { background: var(--green-hover); }
+    .btn-orange { background: var(--orange); color: #0E0E10; }
+    .btn-orange:hover:not(:disabled) { background: var(--orange-hover); }
+    .btn-red { background: var(--crash); color: #FFFFFF; }
+    .btn-red:hover:not(:disabled) { background: #C22A3A; }
+    .btn-dark { background: var(--bg-elevated); color: var(--text-primary); border: 1px solid var(--border-strong); }
+    .btn-dark:hover:not(:disabled) { background: #282A32; }
+    .btn-blue { background: #2563EB; color: #FFFFFF; }
+    .btn-blue:hover:not(:disabled) { background: #1D4ED8; }
+
+    button:disabled { opacity: 0.55; cursor: not-allowed; transform: none !important; }
+
+    .form-error {
+      background: rgba(220, 53, 69, 0.14);
+      border: 1px solid rgba(220, 53, 69, 0.35);
+      color: #FCA5A5;
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+
+    .form-note {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .ref-applied-banner {
+      background: rgba(40, 167, 69, 0.14);
+      border: 1px solid rgba(40, 167, 69, 0.35);
+      color: #86EFAC;
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 12.5px;
+      font-weight: 500;
+      margin-bottom: 14px;
+    }
+
+    /* ============ USER APP SHELL ============ */
+    .app-shell {
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 66px; /* space for mobile bottom nav */
+      overflow-x: hidden;
+    }
+
+    /* Top Header */
+    .top-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      background: #0E0E10;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      height: 60px;
+      display: flex;
+      align-items: center;
+    }
+
+    .top-header-inner {
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .avatar-circle {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #E50914, #8B0000);
+      color: #FFFFFF;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border: 1px solid rgba(255,255,255,0.16);
+    }
+
+    .brand-stack {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+      min-width: 0;
+    }
+
+    .brand-wordmark {
+      font-family: var(--font-display);
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      color: #FFFFFF;
+    }
+
+    .header-user-name {
+      font-size: 11px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 120px;
+    }
+
+    .desktop-nav {
+      display: none;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .desktop-nav-btn {
+      padding: 8px 14px;
+      border-radius: 9px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .desktop-nav-btn:hover { color: var(--text-primary); background: rgba(255,255,255,0.04); }
+    .desktop-nav-btn.active { color: var(--yellow); background: rgba(255, 214, 0, 0.09); }
+
+    /* Top-right Wallet Pill + Upto 25% Badge */
+    .header-wallet-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      flex-shrink: 0;
+      padding-top: 8px;
+    }
+
+    .promo-badge-top {
+      position: absolute;
+      top: -1px;
+      right: 4px;
+      background: linear-gradient(90deg, #E50914 0%, #FF5722 100%);
+      color: #FFFFFF;
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      padding: 1.5px 7px;
+      border-radius: 999px;
+      line-height: 1.25;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(229, 9, 20, 0.45);
+      pointer-events: none;
+    }
+
+    .wallet-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #1B1C1D;
+      border: 1px solid #2F3135;
+      border-radius: 999px;
+      padding: 3px 3px 3px 12px;
+      min-height: 36px;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .wallet-pill:hover { border-color: rgba(255, 214, 0, 0.5); }
+
+    .wallet-pill-balance {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      color: #FFFFFF;
+    }
+
+    .wallet-plus-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #FFD600;
+      color: #0E0E10;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 17px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    /* Main Content Container */
+    .main-container {
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 10px 10px 24px;
+      flex: 1;
+      min-width: 0;
+      overflow-x: hidden;
+    }
+
+    /* ============ GAME VIEW ============ */
+    .game-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    .game-main-col,
+    .game-side-col {
+      min-width: 0;
+      width: 100%;
+      max-width: 100%;
+    }
+
+    /* Sub-header: Red italic Aviator logo + INR Balance + Menu Icon */
+    .aviator-subheader {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      padding: 4px 2px 6px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      margin-bottom: 6px;
+    }
+
+    .aviator-logo {
+      font-family: var(--font-script);
+      font-size: 29px;
+      font-weight: 400;
+      font-style: italic;
+      color: #E50914;
+      letter-spacing: 0.01em;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      line-height: 1;
+    }
+
+    .subheader-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .aviator-inr {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      color: #4ADE80;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .aviator-inr span {
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      margin-left: 3px;
+    }
+
+    .subheader-menu-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: #1B1C1D;
+      border: 1px solid #26272A;
+      color: #E5E7EB;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .subheader-menu-btn:hover { background: #26272A; }
+
+    /* History Multiplier Strip */
+    .history-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      overflow-x: auto;
+      padding: 2px 0 10px;
+      scrollbar-width: none;
+    }
+    .history-strip::-webkit-scrollbar { display: none; }
+
+    .mult-chip {
+      flex-shrink: 0;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #1B1C1D;
+      border: 1px solid #26272A;
+      white-space: nowrap;
+    }
+
+    .mult-low { color: #2F80ED; }
+    .mult-mid { color: #9B51E0; }
+    .mult-high { color: #EB5757; border-color: rgba(235, 87, 87, 0.35); background: rgba(235, 87, 87, 0.1); }
+
+    /* Center 16:9 Custom Video Box */
+    .video-stage {
+      position: relative;
+      width: 100%;
+      max-width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000000;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid #26272A;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+    }
+
+    .video-stage video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      background: #000000;
+    }
+
+    .video-stage canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .video-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.12) 45%, rgba(0,0,0,0.62) 100%);
+      pointer-events: none;
+    }
+
+    .video-hud-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 4;
+    }
+
+    .phase-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      backdrop-filter: blur(8px);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .phase-open { background: rgba(40, 167, 69, 0.88); color: #FFFFFF; }
+    .phase-flying { background: rgba(14, 14, 16, 0.72); color: #FFD600; border: 1px solid rgba(255, 214, 0, 0.4); }
+    .phase-crashed { background: rgba(220, 53, 69, 0.92); color: #FFFFFF; }
+
+    .video-top-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .video-time-pill {
+      background: rgba(14, 14, 16, 0.72);
+      border: 1px solid rgba(255,255,255,0.14);
+      backdrop-filter: blur(8px);
+      padding: 5px 9px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: #E5E7EB;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .video-icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: rgba(14, 14, 16, 0.72);
+      border: 1px solid rgba(255,255,255,0.16);
+      backdrop-filter: blur(8px);
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .video-center-hud {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 3;
+      text-align: center;
+      padding: 16px;
+    }
+
+    .center-sub {
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.92);
+      text-shadow: 0 2px 10px rgba(0,0,0,0.85);
+      margin-bottom: 2px;
+    }
+
+    .center-mult {
+      font-family: var(--font-display);
+      font-size: clamp(38px, 9vw, 62px);
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      color: #FFFFFF;
+      text-shadow: 0 4px 24px rgba(0,0,0,0.85);
+      transition: color 0.15s ease;
+    }
+
+    .center-mult.crashed { color: #FF4D5E; }
+    .center-mult.open { color: #FFD600; }
+
+    /* Timeline Progress Bar */
+    .video-timeline {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 6px;
+      background: rgba(255,255,255,0.16);
+      z-index: 5;
+    }
+
+    .video-timeline-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--green);
+      transition: width 0.08s linear;
+    }
+
+    .video-timeline-fill.flying { background: var(--yellow); }
+    .video-timeline-fill.crashed { background: var(--crash); }
+
+    .video-lock-marker {
+      position: absolute;
+      top: -3px;
+      bottom: -1px;
+      width: 2px;
+      background: #FFFFFF;
+      z-index: 6;
+      opacity: 0.9;
+    }
+
+    .video-meta-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 6px 4px 2px;
+      gap: 10px;
+    }
+
+    /* Stacked Dual Dark Charcoal Betting Cards (#1B1C1D) */
+    .bet-panels-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 10px;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    .bet-panel {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      overflow: hidden;
+      background: #1B1C1D;
+      border: 1px solid #26272A;
+      border-radius: 16px;
+      padding: 11px 10px;
+    }
+
+    .bet-mode-track {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      width: 176px;
+      margin: 0 auto 12px;
+      background: #141516;
+      border: 1px solid #26272A;
+      border-radius: 999px;
+      padding: 3px;
+    }
+
+    .bet-mode-btn {
+      min-height: 28px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .bet-mode-btn.active {
+      background: #2C2D30;
+      color: #FFFFFF;
+    }
+
+    .auto-cashout-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #141516;
+      border: 1px solid #26272A;
+      border-radius: 12px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      font-size: 12.5px;
+    }
+
+    .auto-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .auto-toggle input {
+      accent-color: #28A745;
+      width: 16px;
+      height: 16px;
+    }
+
+    .auto-mult-input {
+      width: 78px;
+      min-height: 32px;
+      background: #1B1C1D;
+      border: 1px solid #3A3B3C;
+      border-radius: 8px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: #FFD600;
+    }
+
+    .bet-panel-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: 10px;
+      align-items: stretch;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .bet-amount-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+      width: 100%;
+    }
+
+    .bet-stepper {
+      display: flex;
+      align-items: center;
+      width: 100%;
+      min-width: 0;
+      overflow: hidden;
+      background: #141516;
+      border: 1px solid #2C2D30;
+      border-radius: 999px;
+      padding: 3px;
+      min-height: 40px;
+    }
+
+    .step-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #2C2D30;
+      color: #FFFFFF;
+      font-size: 16px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .step-btn:hover { background: #3A3B3F; }
+
+    .bet-input {
+      width: 100%;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 14.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #FFFFFF;
+      padding: 0 4px;
+    }
+    .bet-input:focus { outline: none; }
+
+    /* Main Action Button (Bet / Cash Out / Locked / Won / Crashed) */
+    .bet-action-btn {
+      width: 100%;
+      min-width: 0;
+      height: 100%;
+      min-height: 82px;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 8px 6px;
+      font-family: var(--font-display);
+      font-weight: 800;
+      text-align: center;
+      border: 1px solid rgba(255,255,255,0.16);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+      user-select: none;
+      overflow: hidden;
+    }
+
+    .bet-action-btn.state-bet {
+      background: #28A745;
+      color: #FFFFFF;
+      border-color: #4ADE80;
+    }
+    .bet-action-btn.state-bet:hover:not(:disabled) { background: #218838; }
+
+    .bet-action-btn.state-cashout {
+      background: #F39C12;
+      color: #FFFFFF;
+      border-color: #FCD34D;
+      box-shadow: 0 0 24px rgba(243, 156, 18, 0.38);
+      text-shadow: 0 1px 4px rgba(0,0,0,0.35);
+    }
+    .bet-action-btn.state-cashout:hover:not(:disabled) { background: #D68910; }
+
+    .bet-action-btn.state-locked {
+      background: #3A3B3C;
+      color: #B6BAC2;
+      border-color: rgba(255,255,255,0.08);
+      box-shadow: none;
+      opacity: 1;
+      cursor: not-allowed;
+    }
+
+    .bet-action-btn.state-won {
+      background: #28A745;
+      color: #FFFFFF;
+      border-color: #86EFAC;
+      opacity: 1;
+      cursor: default;
+    }
+
+    .bet-action-btn.state-crashed {
+      background: #DC3545;
+      color: #FFFFFF;
+      border-color: #FCA5A5;
+      opacity: 1;
+      cursor: default;
+    }
+
+    .bet-action-label {
+      font-size: 16px;
+      letter-spacing: 0.02em;
+      line-height: 1.1;
+      max-width: 100%;
+      white-space: nowrap;
+    }
+
+    .bet-action-sub {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      opacity: 0.96;
+      max-width: 100%;
+      white-space: nowrap;
+    }
+
+    /* Quick Amount Chips (#2C2D30) — Exact 3x2 Grid */
+    .quick-chips {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 5px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .quick-chip {
+      width: 100%;
+      min-width: 0;
+      min-height: 30px;
+      border-radius: 999px;
+      background: #2C2D30;
+      border: 1px solid #3A3B3F;
+      font-family: var(--font-body);
+      font-variant-numeric: tabular-nums;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #E5E7EB;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 0 2px;
+    }
+
+    .quick-chip:hover { color: #FFFFFF; background: #3A3B3F; }
+    .quick-chip.active { background: rgba(255, 214, 0, 0.16); border-color: #FFD600; color: #FFD600; }
+
+    /* Live Bets Card & Rounded Tabs */
+    .live-bets-card {
+      background: #1B1C1D;
+      border: 1px solid #26272A;
+      border-radius: 18px;
+      padding: 12px;
+    }
+
+    .live-tabs-track {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: #141516;
+      border: 1px solid #26272A;
+      border-radius: 999px;
+      padding: 3px;
+      margin-bottom: 12px;
+    }
+
+    .live-tab-btn {
+      min-height: 34px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .live-tab-btn.active {
+      background: #2C2D30;
+      color: #FFFFFF;
+    }
+
+    .live-summary-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 4px 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      margin-bottom: 6px;
+    }
+
+    .live-bets-counter {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: #FFFFFF;
+    }
+
+    .live-bets-counter span {
+      display: block;
+      font-size: 10px;
+      color: var(--text-muted);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+
+    .live-win-total {
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: #4ADE80;
+    }
+
+    .live-win-total span {
+      display: block;
+      font-size: 10px;
+      color: var(--text-muted);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+
+    .live-col-head {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr 0.7fr 1fr;
+      gap: 6px;
+      padding: 4px 8px 6px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .live-bet-row {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr 0.7fr 1fr;
+      gap: 6px;
+      align-items: center;
+      padding: 7px 8px;
+      border-radius: 10px;
+      background: #141516;
+      margin-bottom: 4px;
+      font-size: 12px;
+      border: 1px solid transparent;
+    }
+
+    .live-bet-row.winner {
+      background: rgba(40, 167, 69, 0.16);
+      border-color: rgba(40, 167, 69, 0.45);
+    }
+
+    .live-player-cell {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: #E5E7EB;
+    }
+
+    .mini-avatar {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #2C2D30;
+      color: #FFD600;
+      font-size: 10px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .live-mult-pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(155, 81, 224, 0.18);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: #C084FC;
+      text-align: center;
+    }
+
+    .live-mult-pill.low { background: rgba(47, 128, 237, 0.18); color: #60A5FA; }
+    .live-mult-pill.high { background: rgba(235, 87, 87, 0.2); color: #EB5757; }
+
+    /* Wallet Back Bar & Drawer */
+    .wallet-back-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .wallet-back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #1B1C1D;
+      border: 1px solid #26272A;
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #FFFFFF;
+      min-height: 40px;
+    }
+    .wallet-back-btn:hover { background: #26272A; }
+
+    .menu-drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(4px);
+      z-index: 8500;
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .menu-drawer {
+      width: min(84vw, 300px);
+      height: 100%;
+      background: #141516;
+      border-left: 1px solid #26272A;
+      padding: 18px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .menu-drawer-item {
+      width: 100%;
+      min-height: 46px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 12px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #E5E7EB;
+      text-align: left;
+    }
+    .menu-drawer-item:hover { background: #1B1C1D; color: #FFFFFF; }
+
+    /* Side Info / Cards */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .card-subtitle {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .list-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13.5px;
+    }
+    .list-row:last-child { border-bottom: none; padding-bottom: 2px; }
+
+    .empty-state {
+      text-align: center;
+      padding: 22px 12px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    .status-text {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .status-pending { color: var(--yellow); }
+    .status-approved, .status-paid, .status-won { color: #4ADE80; }
+    .status-rejected, .status-lost, .status-crashed { color: #F87171; }
+
+    /* ============ AVIATOR WALLET ============ */
+    .wallet-banner {
+      background: linear-gradient(135deg, var(--royal-start) 0%, var(--royal-end) 100%);
+      border-radius: 18px;
+      padding: 20px;
+      margin-bottom: 14px;
+      border: 1px solid rgba(255,255,255,0.14);
+      box-shadow: 0 14px 34px rgba(29, 78, 216, 0.28);
+    }
+
+    .wallet-banner h2 {
+      font-family: var(--font-display);
+      font-size: 24px;
+      font-weight: 800;
+      color: #FFFFFF;
+      letter-spacing: -0.02em;
+    }
+
+    .wallet-banner p {
+      font-size: 13px;
+      color: rgba(255,255,255,0.82);
+      margin-top: 2px;
+    }
+
+    .vip-balance-card {
+      background: rgba(10, 18, 38, 0.55);
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 14px;
+      padding: 16px;
+      margin-top: 16px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .vip-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--yellow);
+      letter-spacing: 0.04em;
+      margin-bottom: 4px;
+    }
+
+    .vip-balance {
+      font-family: var(--font-mono);
+      font-size: 28px;
+      font-weight: 700;
+      color: #FFFFFF;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .vip-user-meta {
+      text-align: right;
+      font-size: 12.5px;
+      color: rgba(255,255,255,0.85);
+    }
+
+    .wallet-action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .wallet-action-card {
+      border-radius: 16px;
+      padding: 18px 16px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 100px;
+      border: 2px solid transparent;
+    }
+
+    .wallet-action-card.add-money {
+      background: var(--yellow);
+      color: #0E0E10;
+    }
+
+    .wallet-action-card.cash-out {
+      background: #0A192F;
+      color: #FFFFFF;
+      border-color: rgba(255,255,255,0.16);
+    }
+
+    .wallet-action-card.selected {
+      box-shadow: 0 0 0 2px #FFFFFF;
+    }
+
+    .wallet-action-card strong {
+      font-family: var(--font-display);
+      font-size: 17px;
+      font-weight: 800;
+    }
+
+    .wallet-action-card span {
+      font-size: 12px;
+      opacity: 0.82;
+    }
+
+    .qr-box {
+      background: #FFFFFF;
+      border-radius: 14px;
+      padding: 12px;
+      width: 200px;
+      height: 200px;
+      margin: 0 auto 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .qr-box img, .qr-box svg {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .upi-copy-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: 11px;
+      padding: 8px 10px 8px 14px;
+      margin-bottom: 16px;
+    }
+
+    .upi-copy-bar span {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .btn-sm {
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    /* ============ REFER & PROFILE ============ */
+    .stats-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .stats-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .stat-tile {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    .stat-tile-label {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .stat-tile-value {
+      font-family: var(--font-mono);
+      font-size: 19px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+    }
+
+    .ref-code-box {
+      background: var(--bg-input);
+      border: 1px dashed rgba(255, 214, 0, 0.5);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 12px 0;
+    }
+
+    .ref-code-val {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--yellow);
+      letter-spacing: 0.06em;
+    }
+
+    /* ============ MOBILE BOTTOM NAV ============ */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 480px;
+      z-index: 45;
+      height: 58px;
+      background: rgba(14, 14, 16, 0.96);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      align-items: stretch;
+    }
+
+    .bottom-nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: var(--text-muted);
+      font-size: 10.5px;
+      font-weight: 600;
+      min-height: 44px;
+    }
+
+    .bottom-nav-btn.active {
+      color: var(--yellow);
+    }
+
+    /* ============ ADMIN DASHBOARD ============ */
+    .admin-pin-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background:
+        radial-gradient(500px circle at 50% 0%, rgba(37, 99, 235, 0.16), transparent 60%),
+        var(--bg-base);
+    }
+
+    .admin-pin-card {
+      width: 100%;
+      max-width: 360px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .pin-dots {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin: 18px 0;
+    }
+
+    .pin-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid var(--border-strong);
+      background: transparent;
+    }
+    .pin-dot.filled { background: var(--yellow); border-color: var(--yellow); }
+
+    .pin-keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+
+    .pin-key {
+      min-height: 52px;
+      border-radius: 12px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .pin-key:hover { background: #2A2D36; }
+
+    .admin-shell {
+      min-height: 100vh;
+      background: var(--bg-base);
+      padding-bottom: 32px;
+    }
+
+    .admin-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(14, 14, 16, 0.96);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+    }
+
+    .admin-header-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .admin-tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 12px 0 16px;
+      scrollbar-width: none;
+    }
+    .admin-tabs::-webkit-scrollbar { display: none; }
+
+    .admin-tab-btn {
+      min-height: 40px;
+      padding: 0 14px;
+      border-radius: 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .admin-tab-btn.active {
+      background: var(--yellow);
+      color: #0E0E10;
+      border-color: var(--yellow);
+    }
+
+    .admin-container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .admin-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin-top: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: left;
+    }
+
+    th, td {
+      padding: 11px 10px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    th {
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 12px;
+    }
+
+    .req-item {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px;
+      margin-bottom: 10px;
+    }
+
+    .req-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .req-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .playlist-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .playlist-item.active {
+      border-color: var(--green);
+      background: rgba(40, 167, 69, 0.08);
+    }
+
+    .admin-preview-video {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #07080C;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      object-fit: cover;
+      display: block;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 14px 0;
+    }
+
+    /* Confirm Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 9000;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 380px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      padding: 20px;
+    }
+
+    .shake {
+      animation: shake 0.3s ease;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-8px); }
+      75% { transform: translateX(8px); }
+    }
+
+    /* Desktop Responsive Expansion (Admin stays wide; User App stays centered 480px mobile-first) */
+    @media (min-width: 768px) {
+      .stats-grid-4 { grid-template-columns: repeat(4, 1fr); }
+      .admin-grid-2 { grid-template-columns: 1fr 1fr; }
+      .wallet-two-col {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+      }
+      .refer-two-col {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .app-shell { padding-bottom: 66px; }
+      .bottom-nav { display: grid; }
+      .desktop-nav { display: none; }
+      .top-header { height: 60px; }
+      .header-user-name { max-width: 150px; }
+      .game-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+      }
+      .bet-action-btn { min-height: 82px; }
+    }
+
+    @media (max-width: 420px) {
+      .main-container { padding: 8px 8px 24px; }
+      .bet-panel { padding: 10px 9px; }
+      .bet-panel-grid {
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+        gap: 8px;
+      }
+      .step-btn { width: 28px; height: 28px; font-size: 15px; }
+      .bet-input { font-size: 14px; }
+      .quick-chips {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 4px;
+      }
+      .quick-chip { font-size: 11px; padding: 0 1px; min-height: 29px; }
+      .stats-grid-3 { grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+      .stat-tile { padding: 10px; }
+      .stat-tile-value { font-size: 15px; }
+      .bet-action-btn { min-height: 80px; padding: 8px 4px; }
+      .bet-action-label { font-size: 15px; }
+      .bet-action-sub { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="toastContainer" aria-live="polite"></div>
+
+  <!-- ============ AUTH VIEW (PUBLIC) ============ -->
+  <div id="authScreen" class="auth-screen hidden">
+    <div class="auth-brand">
+      <div class="auth-brand-row">
+        <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <rect width="36" height="36" rx="10" fill="#E51E3E" fill-opacity="0.16" />
+          <path d="M6 22.5L30 10L21.5 26L17.5 19.5L6 22.5Z" fill="#E51E3E" stroke="#FF6B81" stroke-width="1.2" stroke-linejoin="round" />
+          <path d="M17.5 19.5L26 12.5" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round" />
+        </svg>
+        <h1><span>Aviator</span></h1>
+      </div>
+      <p>Sign in with your mobile number to play, manage your Aviator Wallet, and earn 20% referral bonuses.</p>
+    </div>
+
+    <div class="auth-card">
+      <div class="auth-tabs" role="tablist">
+        <button id="authTabLogin" class="auth-tab active" type="button" role="tab" aria-selected="true">Login</button>
+        <button id="authTabSignup" class="auth-tab" type="button" role="tab" aria-selected="false">Sign Up</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="loginForm" novalidate>
+        <div id="loginError" class="form-error hidden"></div>
+        <div class="field">
+          <label for="loginMobile">Mobile Number</label>
+          <input id="loginMobile" class="input tabular" type="tel" inputmode="numeric" maxlength="10" placeholder="Enter 10-digit mobile number" autocomplete="tel" required />
+        </div>
+        <div class="field">
+          <label for="loginPassword">Password</label>
+          <div class="field-input-wrap">
+            <input id="loginPassword" class="input" type="password" placeholder="Enter your password" autocomplete="current-password" required style="padding-right:46px;" />
+            <button type="button" class="input-action-btn" data-toggle-pw="loginPassword" aria-label="Toggle password visibility">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+        <button type="submit" class="btn-primary btn-green">Login to Play</button>
+      </form>
+
+      <!-- Sign Up Form -->
+      <form id="signupForm" class="hidden" novalidate>
+        <div id="refAppliedBanner" class="ref-applied-banner hidden"></div>
+        <div id="signupError" class="form-error hidden"></div>
+        <div class="field">
+          <label for="signupName">Full Name</label>
+          <input id="signupName" class="input" type="text" placeholder="Enter your full name" autocomplete="name" required />
+        </div>
+        <div class="field">
+          <label for="signupMobile">10-Digit Mobile Number</label>
+          <input id="signupMobile" class="input tabular" type="tel" inputmode="numeric" maxlength="10" placeholder="e.g. 9876543210" autocomplete="tel" required />
+        </div>
+        <div class="field">
+          <label for="signupPassword">Password</label>
+          <div class="field-input-wrap">
+            <input id="signupPassword" class="input" type="password" placeholder="Create a password (min 4 chars)" autocomplete="new-password" required style="padding-right:46px;" />
+            <button type="button" class="input-action-btn" data-toggle-pw="signupPassword" aria-label="Toggle password visibility">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="signupRef">Friend's Referral Code (Optional)</label>
+          <input id="signupRef" class="input tabular" type="text" placeholder="e.g. AVI4321" style="text-transform:uppercase;" />
+          <span class="form-note">Get +20% bonus points on your 1st approved deposit when referred.</span>
+        </div>
+        <button type="submit" class="btn-primary btn-yellow">Create Account</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============ USER APP SHELL ============ -->
+  <div id="userApp" class="app-shell hidden">
+    <!-- Top Header (#0E0E10) -->
+    <header class="top-header">
+      <div class="top-header-inner">
+        <div class="header-left">
+          <div id="headerAvatar" class="avatar-circle">A</div>
+          <div class="brand-stack">
+            <div class="brand-wordmark">Aviator</div>
+            <div id="headerUserName" class="header-user-name">Player</div>
+          </div>
+        </div>
+
+        <nav class="desktop-nav" aria-label="Main navigation">
+          <button type="button" class="desktop-nav-btn active" data-nav="game">Home</button>
+          <button type="button" class="desktop-nav-btn" data-nav="wallet">Wallet</button>
+          <button type="button" class="desktop-nav-btn" data-nav="refer">Refer</button>
+          <button type="button" class="desktop-nav-btn" data-nav="support">Support</button>
+          <button type="button" class="desktop-nav-btn" data-nav="profile">Profile</button>
+        </nav>
+
+        <div class="header-wallet-wrap">
+          <span class="promo-badge-top">Upto 25%</span>
+          <button type="button" id="topWalletBtn" class="wallet-pill" aria-label="Open Aviator Wallet">
+            <span id="topWalletBalance" class="wallet-pill-balance">₹ 0.00</span>
+            <span class="wallet-plus-btn" aria-hidden="true">+</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-container">
+      <!-- TAB 1: HOME / GAME -->
+      <section id="tabGame" class="game-layout">
+        <div class="game-main-col">
+          <!-- Second Bar: Bold red italic Aviator script logo + live balance + menu icon -->
+          <div class="aviator-subheader">
+            <div class="aviator-logo">Aviator</div>
+            <div class="subheader-right">
+              <div class="aviator-inr"><span id="subHeaderBalance" style="color:#4ADE80;font-size:15px;font-weight:700;margin:0;">0.00</span><span>INR</span></div>
+              <button type="button" id="menuDrawerOpenBtn" class="subheader-menu-btn" aria-label="Open menu">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Scrollable Recent Crash Multipliers -->
+          <div id="historyStrip" class="history-strip" aria-label="Recent crash multipliers"></div>
+
+          <!-- Center 16:9 Custom Video Box (Replaces Plane Canvas Only) -->
+          <div class="video-stage" id="videoStage">
+            <canvas id="fallbackCanvas"></canvas>
+            <video id="gameVideo" playsinline muted autoplay preload="auto"></video>
+            <div class="video-scrim"></div>
+
+            <div class="video-hud-top">
+              <div id="phaseBadge" class="phase-badge phase-open">BETTING OPEN (2s)</div>
+              <div class="video-top-right">
+                <div id="videoTimePill" class="video-time-pill">0.0s / 8.5s</div>
+                <button type="button" id="muteToggleBtn" class="video-icon-btn" aria-label="Toggle video sound">
+                  <svg id="muteIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="video-center-hud">
+              <div id="centerSubLabel" class="center-sub">BETTING OPEN</div>
+              <div id="centerMultDisplay" class="center-mult open">1.00x</div>
+            </div>
+
+            <div class="video-timeline">
+              <div id="timelineFill" class="video-timeline-fill"></div>
+              <div id="lockMarker" class="video-lock-marker" title="Bet Lock at 2.0s"></div>
+            </div>
+          </div>
+
+          <div class="video-meta-bar">
+            <span id="videoSourceNote" class="truncate">Round #1 · Live Video Sync</span>
+            <span id="crashRuleNote" class="tabular" style="white-space:nowrap;">Lock 2.0s · Auto-crash 8.5s</span>
+          </div>
+
+          <!-- Two Stacked Independent Dark Charcoal Betting Cards (#1B1C1D) -->
+          <div class="bet-panels-stack">
+            <!-- Betting Panel 1 -->
+            <div class="bet-panel" data-bet-panel="0">
+              <div class="bet-mode-track" role="tablist" aria-label="Panel 1 Bet mode">
+                <button type="button" id="betModeBetBtn0" class="bet-mode-btn active" role="tab" aria-selected="true">Bet</button>
+                <button type="button" id="betModeAutoBtn0" class="bet-mode-btn" role="tab" aria-selected="false">Auto</button>
+              </div>
+
+              <div id="autoCashoutRow0" class="auto-cashout-row hidden">
+                <label class="auto-toggle">
+                  <input type="checkbox" id="autoCashoutEnabled0" checked />
+                  <span>Auto Cash Out</span>
+                </label>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <input id="autoCashoutTarget0" class="auto-mult-input tabular" type="number" min="1.1" step="0.1" value="2.00" aria-label="Panel 1 Auto cash out multiplier" />
+                  <span class="tabular" style="color:var(--text-secondary);font-weight:700;">x</span>
+                </div>
+              </div>
+
+              <div class="bet-panel-grid">
+                <div class="bet-amount-col">
+                  <div class="bet-stepper">
+                    <button type="button" id="betMinusBtn0" class="step-btn" aria-label="Panel 1 decrease bet">−</button>
+                    <input id="betAmountInput0" class="bet-input" type="number" min="1" step="10" value="10.00" aria-label="Panel 1 bet amount" />
+                    <button type="button" id="betPlusBtn0" class="step-btn" aria-label="Panel 1 increase bet">+</button>
+                  </div>
+
+                  <div id="quickBetChips0" class="quick-chips">
+                    <button type="button" class="quick-chip active" data-amt="10">10</button>
+                    <button type="button" class="quick-chip" data-amt="50">50</button>
+                    <button type="button" class="quick-chip" data-amt="100">100</button>
+                    <button type="button" class="quick-chip" data-amt="500">500</button>
+                    <button type="button" class="quick-chip" data-amt="1000">1000</button>
+                    <button type="button" class="quick-chip" data-amt="5000">5000</button>
+                  </div>
+                </div>
+
+                <button type="button" id="betActionBtn0" class="bet-action-btn state-bet">
+                  <span id="betActionLabel0" class="bet-action-label">BET</span>
+                  <span id="betActionSub0" class="bet-action-sub">10.00 INR</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Betting Panel 2 -->
+            <div class="bet-panel" data-bet-panel="1">
+              <div class="bet-mode-track" role="tablist" aria-label="Panel 2 Bet mode">
+                <button type="button" id="betModeBetBtn1" class="bet-mode-btn active" role="tab" aria-selected="true">Bet</button>
+                <button type="button" id="betModeAutoBtn1" class="bet-mode-btn" role="tab" aria-selected="false">Auto</button>
+              </div>
+
+              <div id="autoCashoutRow1" class="auto-cashout-row hidden">
+                <label class="auto-toggle">
+                  <input type="checkbox" id="autoCashoutEnabled1" checked />
+                  <span>Auto Cash Out</span>
+                </label>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <input id="autoCashoutTarget1" class="auto-mult-input tabular" type="number" min="1.1" step="0.1" value="2.00" aria-label="Panel 2 Auto cash out multiplier" />
+                  <span class="tabular" style="color:var(--text-secondary);font-weight:700;">x</span>
+                </div>
+              </div>
+
+              <div class="bet-panel-grid">
+                <div class="bet-amount-col">
+                  <div class="bet-stepper">
+                    <button type="button" id="betMinusBtn1" class="step-btn" aria-label="Panel 2 decrease bet">−</button>
+                    <input id="betAmountInput1" class="bet-input" type="number" min="1" step="10" value="10.00" aria-label="Panel 2 bet amount" />
+                    <button type="button" id="betPlusBtn1" class="step-btn" aria-label="Panel 2 increase bet">+</button>
+                  </div>
+
+                  <div id="quickBetChips1" class="quick-chips">
+                    <button type="button" class="quick-chip active" data-amt="10">10</button>
+                    <button type="button" class="quick-chip" data-amt="50">50</button>
+                    <button type="button" class="quick-chip" data-amt="100">100</button>
+                    <button type="button" class="quick-chip" data-amt="500">500</button>
+                    <button type="button" class="quick-chip" data-amt="1000">1000</button>
+                    <button type="button" class="quick-chip" data-amt="5000">5000</button>
+                  </div>
+                </div>
+
+                <button type="button" id="betActionBtn1" class="bet-action-btn state-bet">
+                  <span id="betActionLabel1" class="bet-action-label">BET</span>
+                  <span id="betActionSub1" class="bet-action-sub">10.00 INR</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="card-subtitle" style="display:flex;justify-content:space-between;font-size:12px;padding:6px 8px 2px;">
+              <span>Available Balance</span>
+              <span id="betPanelBalance" class="tabular" style="color:#4ADE80;font-weight:700;">₹ 0.00</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Secondary Column: Bottom Live Bets Table -->
+        <aside class="game-side-col" style="display:flex;flex-direction:column;gap:14px;">
+          <div class="live-bets-card">
+            <div class="live-tabs-track" role="tablist" aria-label="Bets view">
+              <button type="button" class="live-tab-btn active" data-bets-tab="all" role="tab" aria-selected="true">All Bets</button>
+              <button type="button" class="live-tab-btn" data-bets-tab="my" role="tab" aria-selected="false">My Bets</button>
+              <button type="button" class="live-tab-btn" data-bets-tab="previous" role="tab" aria-selected="false">Previous</button>
+            </div>
+
+            <div id="liveSummaryBar" class="live-summary-bar">
+              <div class="live-bets-counter">
+                <div id="liveBetsCounterVal">1826/2175</div>
+                <span>BETS</span>
+              </div>
+              <div class="live-win-total">
+                <div id="liveTotalWinVal">0.00</div>
+                <span>TOTAL WIN INR</span>
+              </div>
+            </div>
+
+            <div id="liveAllBetsPanel">
+              <div class="live-col-head">
+                <span>Player</span>
+                <span style="text-align:right;">Bet INR</span>
+                <span style="text-align:center;">X</span>
+                <span style="text-align:right;">Win INR</span>
+              </div>
+              <div id="liveAllBetsList"></div>
+            </div>
+
+            <div id="liveMyBetsPanel" class="hidden">
+              <div style="display:flex;justify-content:flex-end;margin-bottom:8px;">
+                <button type="button" class="btn-sm btn-yellow" id="gameAddMoneyShortcut">+ Add Money</button>
+              </div>
+              <div id="gameMyBetsList"></div>
+            </div>
+
+            <div id="livePrevPanel" class="hidden">
+              <div id="livePrevRoundHeader" style="text-align:center;padding:8px 0 12px;border-bottom:1px solid rgba(255,255,255,0.06);margin-bottom:8px;">
+                <div style="font-size:11px;color:var(--text-muted);font-weight:600;">ROUND RESULT</div>
+                <div id="prevRoundMult" class="font-display tabular" style="font-size:26px;font-weight:800;color:#9B51E0;">3.49x</div>
+              </div>
+              <div id="livePrevBetsList"></div>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- TAB 2: AVIATOR WALLET -->
+      <section id="tabWallet" class="hidden">
+        <div class="wallet-back-bar">
+          <button type="button" id="walletBackBtn" class="wallet-back-btn">
+            <span aria-hidden="true">←</span>
+            <span>Wallet</span>
+          </button>
+        </div>
+
+        <div class="wallet-banner">
+          <h2 style="letter-spacing:0.02em;">AVIATOR WALLET</h2>
+          <p>Instant points, UPI QR deposits, and fast cash outs</p>
+          <div class="vip-balance-card">
+            <div>
+              <div class="vip-label">VIP 1 · AVAILABLE BALANCE</div>
+              <div id="walletMainBalance" class="vip-balance">₹ 0.00</div>
+              <div style="font-size:12px;color:rgba(255,255,255,0.75);margin-top:4px;">Referral Earnings: <span id="walletRefEarned" class="tabular" style="color:var(--yellow);font-weight:700;">₹ 0.00</span></div>
+            </div>
+            <div class="vip-user-meta">
+              <div id="walletUserName" style="font-weight:700;font-size:14px;">User</div>
+              <div id="walletUserMobile" class="tabular">0000000000</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="wallet-action-grid">
+          <button type="button" id="openDepositCardBtn" class="wallet-action-card add-money selected">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+            <strong>Add money</strong>
+            <span>UPI QR + 12-digit UTR</span>
+          </button>
+
+          <button type="button" id="openWithdrawCardBtn" class="wallet-action-card cash-out">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFD600" stroke-width="2.2"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+            <strong>Cash out</strong>
+            <span>Instant balance deduction</span>
+          </button>
+        </div>
+
+        <!-- Deposit Section -->
+        <div id="depositSection" class="wallet-two-col">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Add Money via UPI QR</h3>
+                <div class="card-subtitle">Pay via any UPI app and enter the 12-digit UTR</div>
+              </div>
+            </div>
+
+            <div class="qr-box" id="walletQrContainer"></div>
+
+            <div class="upi-copy-bar">
+              <span id="walletUpiId">aviator@upi</span>
+              <button type="button" id="copyUpiBtn" class="btn-sm btn-yellow">Copy UPI</button>
+            </div>
+
+            <form id="depositForm" novalidate>
+              <div class="field">
+                <label for="depositAmount">Deposit Amount (Points / ₹)</label>
+                <input id="depositAmount" class="input tabular" type="number" min="1" step="any" placeholder="Enter amount (e.g. 500)" required />
+              </div>
+              <div class="chip-row">
+                <button type="button" class="quick-chip" data-dep="100" style="padding:0 12px;">+100</button>
+                <button type="button" class="quick-chip" data-dep="500" style="padding:0 12px;">+500</button>
+                <button type="button" class="quick-chip" data-dep="1000" style="padding:0 12px;">+1000</button>
+                <button type="button" class="quick-chip" data-dep="2000" style="padding:0 12px;">+2000</button>
+                <button type="button" class="quick-chip" data-dep="5000" style="padding:0 12px;">+5000</button>
+              </div>
+              <div class="field">
+                <label for="depositUtr">12-Digit UTR Number</label>
+                <input id="depositUtr" class="input tabular" type="text" inputmode="numeric" maxlength="12" placeholder="Enter exact 12-digit UTR" required />
+                <span class="form-note">First deposit with a referral code unlocks +20% bonus for both users upon approval.</span>
+              </div>
+              <div id="depositError" class="form-error hidden"></div>
+              <button type="submit" class="btn-primary btn-yellow">Submit Deposit Request</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3 class="card-title" style="margin-bottom:10px;">Deposit Requests</h3>
+            <div id="userDepositsList"></div>
+          </div>
+        </div>
+
+        <!-- Withdraw Section -->
+        <div id="withdrawSection" class="wallet-two-col hidden">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Cash Out Points</h3>
+                <div class="card-subtitle">Amount is deducted immediately and queued for payout</div>
+              </div>
+            </div>
+
+            <form id="withdrawForm" novalidate>
+              <div class="field">
+                <label for="withdrawAmount">Withdrawal Amount (Points / ₹)</label>
+                <div class="field-input-wrap">
+                  <input id="withdrawAmount" class="input tabular" type="number" min="1" step="any" placeholder="Enter withdrawal amount" required style="padding-right:74px;" />
+                  <button type="button" id="withdrawMaxBtn" class="btn-sm btn-dark" style="position:absolute;right:6px;min-height:34px;">Max</button>
+                </div>
+                <span class="form-note">Available balance: <strong id="withdrawAvailBalance" class="tabular" style="color:var(--text-primary);">₹ 0.00</strong></span>
+              </div>
+              <div class="field">
+                <label for="withdrawPayout">Your UPI ID / Bank Details</label>
+                <textarea id="withdrawPayout" class="input" placeholder="e.g. yourname@okicici OR Account No, IFSC, Holder Name" required></textarea>
+              </div>
+              <div id="withdrawError" class="form-error hidden"></div>
+              <button type="submit" class="btn-primary btn-blue">Submit Withdrawal</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3 class="card-title" style="margin-bottom:10px;">Withdrawal History</h3>
+            <div id="userWithdrawalsList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: REFER & EARN -->
+      <section id="tabRefer" class="hidden">
+        <div class="wallet-banner" style="background:linear-gradient(135deg,#181920 0%,#262112 100%);border-color:rgba(255,214,0,0.3);box-shadow:none;">
+          <h2 style="color:var(--yellow);">Refer &amp; Earn 20% + 20%</h2>
+          <p>When your friend completes their 1st approved deposit, both of you receive +20% bonus points automatically.</p>
+        </div>
+
+        <div class="stats-grid-3">
+          <div class="stat-tile">
+            <div class="stat-tile-label">Friends Joined</div>
+            <div id="refCountStat" class="stat-tile-value">0</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-tile-label">Earned</div>
+            <div id="refEarnedStat" class="stat-tile-value" style="color:#4ADE80;">₹ 0</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-tile-label">1st Deposit</div>
+            <div id="refFirstDepStat" class="stat-tile-value" style="font-size:14px;color:var(--yellow);">Pending</div>
+          </div>
+        </div>
+
+        <div class="refer-two-col">
+          <div class="card">
+            <h3 class="card-title">Your Referral Code</h3>
+            <div class="ref-code-box">
+              <span id="myRefCodeDisplay" class="ref-code-val">AVI0000</span>
+              <button type="button" id="copyRefCodeBtn" class="btn-sm btn-yellow">Copy Code</button>
+            </div>
+
+            <div class="field" style="margin-top:14px;">
+              <label for="myRefLinkInput">Shareable Referral Link</label>
+              <input id="myRefLinkInput" class="input tabular" type="text" readonly style="font-size:12.5px;" />
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <button type="button" id="copyRefLinkBtn" class="btn-primary btn-dark" style="min-height:44px;font-size:14px;">Copy Link</button>
+              <button type="button" id="shareRefLinkBtn" class="btn-primary btn-yellow" style="min-height:44px;font-size:14px;">Share Now</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 class="card-title" style="margin-bottom:10px;">Referred Friends</h3>
+            <div id="referredFriendsList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: PROFILE -->
+      <section id="tabProfile" class="hidden">
+        <div class="card" style="margin-bottom:14px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:14px;">
+              <div id="profileAvatar" class="avatar-circle" style="width:52px;height:52px;font-size:21px;">D</div>
+              <div>
+                <h2 id="profileName" class="font-display" style="font-size:20px;font-weight:800;">Player Name</h2>
+                <div style="font-size:13px;color:var(--text-secondary);">
+                  <span id="profileMobile" class="tabular">0000000000</span> · <span style="color:var(--yellow);font-weight:700;">VIP 1</span> · <span id="profileRefCode" class="tabular">AVI0000</span>
+                </div>
+              </div>
+            </div>
+            <button type="button" id="logoutBtn" class="btn-sm btn-red" style="min-height:42px;padding:0 16px;">Logout</button>
+          </div>
+        </div>
+
+        <div class="stats-grid-3">
+          <div class="stat-tile">
+            <div class="stat-tile-label">Balance</div>
+            <div id="profileBalanceStat" class="stat-tile-value">₹ 0</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-tile-label">Total Bets</div>
+            <div id="profileBetsStat" class="stat-tile-value">0</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-tile-label">Wins</div>
+            <div id="profileWinsStat" class="stat-tile-value" style="color:#4ADE80;">0</div>
+          </div>
+        </div>
+
+        <div class="refer-two-col">
+          <div class="card">
+            <h3 class="card-title" style="margin-bottom:10px;">Bonus History</h3>
+            <div id="profileBonusHistory"></div>
+          </div>
+          <div class="card">
+            <h3 class="card-title" style="margin-bottom:10px;">Recent Bet History</h3>
+            <div id="profileBetHistory"></div>
+          </div>
+        </div>
+      </section>
+      <!-- TAB 5: SUPPORT -->
+      <section id="tabSupport" class="hidden">
+        <div class="wallet-banner" style="background:linear-gradient(135deg,#1B1C1D 0%,#26272A 100%);border-color:#2F3135;box-shadow:none;">
+          <h2>24×7 Player Support</h2>
+          <p>Quick help for deposits, UTR verification, withdrawals, and referral bonuses</p>
+        </div>
+
+        <div class="refer-two-col">
+          <div class="card">
+            <h3 class="card-title" style="margin-bottom:10px;">Send a Support Message</h3>
+            <form id="supportForm" novalidate>
+              <div class="field">
+                <label for="supportTopic">Topic</label>
+                <select id="supportTopic" class="input">
+                  <option value="Deposit / UTR Issue">Deposit / UTR Issue</option>
+                  <option value="Withdrawal Status">Withdrawal Status</option>
+                  <option value="Referral Bonus">Referral Bonus</option>
+                  <option value="Account Help">Account Help</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="supportMsg">Message</label>
+                <textarea id="supportMsg" class="input" placeholder="Describe your issue (include UTR or amount if applicable)" required></textarea>
+              </div>
+              <button type="submit" class="btn-primary btn-yellow">Submit Request</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3 class="card-title" style="margin-bottom:10px;">Quick Help FAQ</h3>
+            <div class="list-row" style="flex-direction:column;align-items:flex-start;gap:4px;">
+              <strong>When does betting lock each round?</strong>
+              <span class="card-subtitle">Betting is open strictly during the first 2.0 seconds of the video. After 2.0s it locks automatically.</span>
+            </div>
+            <div class="list-row" style="flex-direction:column;align-items:flex-start;gap:4px;">
+              <strong>How does the 20% + 20% referral bonus work?</strong>
+              <span class="card-subtitle">When a referred friend gets their 1st deposit approved, both accounts receive +20% bonus points automatically.</span>
+            </div>
+            <div class="list-row" style="flex-direction:column;align-items:flex-start;gap:4px;">
+              <strong>How do withdrawals work?</strong>
+              <span class="card-subtitle">Submitting a withdrawal deducts the requested points immediately and queues your UPI/bank details for payout.</span>
+            </div>
+            <div class="divider"></div>
+            <h4 style="font-size:13px;font-weight:700;margin-bottom:6px;">Your Submitted Tickets</h4>
+            <div id="supportTicketsList"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Quick Menu Drawer (Zero Admin Links) -->
+    <div id="menuDrawerBackdrop" class="menu-drawer-backdrop hidden" role="dialog" aria-modal="true" aria-label="Menu">
+      <div class="menu-drawer">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 6px 12px;border-bottom:1px solid #26272A;margin-bottom:6px;">
+          <div class="aviator-logo" style="font-size:22px;">Aviator</div>
+          <button type="button" id="menuDrawerCloseBtn" class="subheader-menu-btn" aria-label="Close menu">✕</button>
+        </div>
+        <button type="button" class="menu-drawer-item" data-drawer-nav="game">Home / Live Round</button>
+        <button type="button" class="menu-drawer-item" data-drawer-nav="wallet">Aviator Wallet</button>
+        <button type="button" class="menu-drawer-item" data-drawer-nav="refer">Refer &amp; Earn (20% + 20%)</button>
+        <button type="button" class="menu-drawer-item" data-drawer-nav="support">24×7 Support</button>
+        <button type="button" class="menu-drawer-item" data-drawer-nav="profile">My Profile</button>
+        <div style="margin-top:auto;border-top:1px solid #26272A;padding-top:10px;">
+          <button type="button" id="drawerLogoutBtn" class="btn-primary btn-red" style="min-height:44px;font-size:14px;">Logout</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile Fixed Bottom Navigation (Support | Refer | Home | Wallet | Profile) -->
+    <nav class="bottom-nav" aria-label="Bottom navigation">
+      <button type="button" class="bottom-nav-btn" data-nav="support">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span>Support</span>
+      </button>
+      <button type="button" class="bottom-nav-btn" data-nav="refer">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+        <span>Refer</span>
+      </button>
+      <button type="button" class="bottom-nav-btn active" data-nav="game">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+        <span>Home</span>
+      </button>
+      <button type="button" class="bottom-nav-btn" data-nav="wallet">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M16 12h.01"/></svg>
+        <span>Wallet</span>
+      </button>
+      <button type="button" class="bottom-nav-btn" data-nav="profile">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+        <span>Profile</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ============ ADMIN PIN SCREEN (?admin=dream999) ============ -->
+  <div id="adminPinScreen" class="admin-pin-screen hidden">
+    <div class="admin-pin-card" id="adminPinCard">
+      <div style="font-family:var(--font-display);font-size:22px;font-weight:800;margin-bottom:4px;">Admin Control</div>
+      <div style="font-size:13px;color:var(--text-secondary);">Enter 4-digit security PIN to continue</div>
+      <div class="pin-dots" id="pinDots">
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+      </div>
+      <div id="pinError" class="form-error hidden">Incorrect PIN. Try again.</div>
+      <div class="pin-keypad">
+        <button type="button" class="pin-key" data-pin="1">1</button>
+        <button type="button" class="pin-key" data-pin="2">2</button>
+        <button type="button" class="pin-key" data-pin="3">3</button>
+        <button type="button" class="pin-key" data-pin="4">4</button>
+        <button type="button" class="pin-key" data-pin="5">5</button>
+        <button type="button" class="pin-key" data-pin="6">6</button>
+        <button type="button" class="pin-key" data-pin="7">7</button>
+        <button type="button" class="pin-key" data-pin="8">8</button>
+        <button type="button" class="pin-key" data-pin="9">9</button>
+        <button type="button" class="pin-key" data-pin="clear" style="font-size:13px;">CLR</button>
+        <button type="button" class="pin-key" data-pin="0">0</button>
+        <button type="button" class="pin-key" data-pin="back" style="font-size:15px;">⌫</button>
+      </div>
+      <button type="button" id="pinUnlockBtn" class="btn-primary btn-yellow">Unlock Dashboard</button>
+    </div>
+  </div>
+
+  <!-- ============ ADMIN CONTROL DASHBOARD ============ -->
+  <div id="adminDashboard" class="admin-shell hidden">
+    <header class="admin-header">
+      <div class="admin-header-inner">
+        <div>
+          <div class="font-display" style="font-size:19px;font-weight:800;">Aviator <span style="color:var(--yellow);">Admin</span></div>
+          <div style="font-size:12px;color:var(--text-secondary);">Live localStorage control panel</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button type="button" id="adminSwitchUserBtn" class="btn-sm btn-dark">Switch to User View</button>
+          <button type="button" id="adminLockBtn" class="btn-sm btn-red">Lock</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="admin-container">
+      <!-- Summary KPIs -->
+      <div class="stats-grid-4">
+        <div class="stat-tile">
+          <div class="stat-tile-label">Registered Users</div>
+          <div id="kpiUsers" class="stat-tile-value">0</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-tile-label">Total User Balance</div>
+          <div id="kpiTotalBal" class="stat-tile-value" style="color:#4ADE80;">₹ 0</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-tile-label">Pending Deposits</div>
+          <div id="kpiPendingDep" class="stat-tile-value" style="color:var(--yellow);">0</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-tile-label">Pending Withdrawals</div>
+          <div id="kpiPendingWd" class="stat-tile-value" style="color:#60A5FA;">0</div>
+        </div>
+      </div>
+
+      <!-- 5 Clean Admin Tabs -->
+      <div class="admin-tabs" role="tablist">
+        <button type="button" class="admin-tab-btn active" data-admin-tab="bonus">1. Bonus Sender</button>
+        <button type="button" class="admin-tab-btn" data-admin-tab="video">2. Video &amp; Crash</button>
+        <button type="button" class="admin-tab-btn" data-admin-tab="upi">3. UPI &amp; QR</button>
+        <button type="button" class="admin-tab-btn" data-admin-tab="payments">4. Deposits &amp; Withdrawals</button>
+        <button type="button" class="admin-tab-btn" data-admin-tab="users">5. All Users</button>
+      </div>
+
+      <!-- ADMIN SECTION 1: DIRECT BONUS POINTS SENDER -->
+      <section id="adminSecBonus" class="admin-grid-2">
+        <div class="card">
+          <h3 class="card-title">Direct User Bonus Points Sender</h3>
+          <p class="card-subtitle" style="margin-bottom:14px;">Credit custom bonus points instantly to any registered user's wallet.</p>
+
+          <form id="adminBonusForm" novalidate>
+            <div class="field">
+              <label for="bonusUserSelect">Quick Select Registered User</label>
+              <select id="bonusUserSelect" class="input">
+                <option value="">-- Select a user --</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="bonusUserSearch">Or Enter User Name / Mobile Number</label>
+              <input id="bonusUserSearch" class="input" type="text" placeholder="Type name or 10-digit mobile number" />
+              <div id="bonusMatchedPreview" class="form-note"></div>
+            </div>
+
+            <div class="field">
+              <label for="bonusAmountInput">Bonus Points Amount (Custom)</label>
+              <input id="bonusAmountInput" class="input tabular" type="number" min="1" step="any" placeholder="e.g. 50, 500, 2000" required />
+            </div>
+
+            <div class="chip-row">
+              <button type="button" class="quick-chip" data-bonus="50" style="padding:0 12px;">+50</button>
+              <button type="button" class="quick-chip" data-bonus="100" style="padding:0 12px;">+100</button>
+              <button type="button" class="quick-chip" data-bonus="500" style="padding:0 12px;">+500</button>
+              <button type="button" class="quick-chip" data-bonus="1000" style="padding:0 12px;">+1000</button>
+              <button type="button" class="quick-chip" data-bonus="2000" style="padding:0 12px;">+2000</button>
+            </div>
+
+            <div class="field">
+              <label for="bonusNoteInput">Bonus Note / Reason (Optional)</label>
+              <input id="bonusNoteInput" class="input" type="text" placeholder="Special Admin Bonus" value="Special Admin Bonus" />
+            </div>
+
+            <div id="bonusResultMsg" class="ref-applied-banner hidden"></div>
+            <div id="bonusErrorMsg" class="form-error hidden"></div>
+
+            <button type="submit" class="btn-primary btn-green">Add Bonus Points Now</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title" style="margin-bottom:10px;">Recent Bonus Transfers</h3>
+          <div id="adminBonusLog"></div>
+        </div>
+      </section>
+
+      <!-- ADMIN SECTION 2: VIDEO & AUTO-CRASH TIMESTAMP MANAGER -->
+      <section id="adminSecVideo" class="admin-grid-2 hidden">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Video &amp; Auto-Crash Timestamp Manager</h3>
+              <div class="card-subtitle">Publish a direct MP4 URL or upload a local video file.</div>
+            </div>
+          </div>
+
+          <form id="adminVideoForm" novalidate>
+            <div class="field">
+              <label for="adminVideoTitle">Video Title</label>
+              <input id="adminVideoTitle" class="input" type="text" placeholder="e.g. Round Flight Clip #1" />
+            </div>
+            <div class="field">
+              <label for="adminVideoUrl">Video MP4 URL</label>
+              <input id="adminVideoUrl" class="input" type="url" placeholder="https://.../video.mp4" />
+            </div>
+            <div class="field">
+              <label for="adminVideoFile">Or Upload Local Video File (MP4 / WebM)</label>
+              <input id="adminVideoFile" class="input" type="file" accept="video/*" style="padding-top:10px;" />
+              <span class="form-note">Uploaded videos are stored locally in IndexedDB so they persist across reloads.</span>
+            </div>
+            <div class="field">
+              <label for="adminCrashTime">Exact Crash Second (must be &gt; 2.0s)</label>
+              <input id="adminCrashTime" class="input tabular" type="number" min="2.5" max="600" step="0.1" value="8.5" required />
+              <span class="form-note">Predicted crash multiplier at <strong id="adminPredictedMult" class="tabular" style="color:var(--yellow);">4.07x</strong></span>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <button type="submit" class="btn-primary btn-green">Publish &amp; Sync Video Live</button>
+              <button type="button" id="emergencyCrashBtn" class="btn-primary btn-red">Emergency Crash Now</button>
+            </div>
+          </form>
+
+          <div class="divider"></div>
+          <div style="font-size:12.5px;color:var(--text-secondary);margin-bottom:8px;">Active Video Preview</div>
+          <video id="adminPreviewVideo" class="admin-preview-video" controls muted playsinline></video>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title" style="margin-bottom:4px;">Saved Video Playlist</h3>
+          <p class="card-subtitle" style="margin-bottom:12px;">Switch active round video anytime with one click.</p>
+          <div id="adminPlaylist"></div>
+        </div>
+      </section>
+
+      <!-- ADMIN SECTION 3: UPI QR & PAYMENT SETTINGS -->
+      <section id="adminSecUpi" class="admin-grid-2 hidden">
+        <div class="card">
+          <h3 class="card-title">UPI QR &amp; Payment Settings</h3>
+          <p class="card-subtitle" style="margin-bottom:14px;">Updates immediately in the user Aviator Wallet screen.</p>
+
+          <form id="adminUpiForm" novalidate>
+            <div class="field">
+              <label for="adminUpiId">UPI ID</label>
+              <input id="adminUpiId" class="input tabular" type="text" placeholder="e.g. aviator@upi" required />
+            </div>
+            <div class="field">
+              <label for="adminQrUrl">QR Code Image URL (Optional)</label>
+              <input id="adminQrUrl" class="input" type="url" placeholder="https://.../qr.png" />
+            </div>
+            <div class="field">
+              <label for="adminQrFile">Or Upload QR Code Image</label>
+              <input id="adminQrFile" class="input" type="file" accept="image/*" style="padding-top:10px;" />
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button type="submit" class="btn-primary btn-yellow" style="flex:1;">Save Payment Settings</button>
+              <button type="button" id="clearCustomQrBtn" class="btn-sm btn-dark" style="min-height:48px;">Reset QR</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card" style="text-align:center;">
+          <h3 class="card-title" style="margin-bottom:12px;">Live Wallet QR Preview</h3>
+          <div class="qr-box" id="adminQrPreview"></div>
+          <div id="adminQrPreviewUpi" class="tabular" style="font-size:14px;font-weight:700;color:var(--yellow);">aviator@upi</div>
+        </div>
+      </section>
+
+      <!-- ADMIN SECTION 4: DEPOSITS & WITHDRAWALS MANAGER -->
+      <section id="adminSecPayments" class="admin-grid-2 hidden">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">UTR Deposit Requests</h3>
+              <div class="card-subtitle">Approving 1st deposit triggers +20% / +20% referral bonus</div>
+            </div>
+            <button type="button" id="toggleDepFilterBtn" class="btn-sm btn-dark">Show All</button>
+          </div>
+          <div id="adminDepositsList"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Withdrawal Requests</h3>
+              <div class="card-subtitle">Points are already deducted from user wallet</div>
+            </div>
+            <button type="button" id="toggleWdFilterBtn" class="btn-sm btn-dark">Show All</button>
+          </div>
+          <div id="adminWithdrawalsList"></div>
+        </div>
+      </section>
+
+      <!-- ADMIN SECTION 5: ALL REGISTERED USERS TABLE -->
+      <section id="adminSecUsers" class="hidden">
+        <div class="card">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <div>
+              <h3 class="card-title">All Registered Users</h3>
+              <div class="card-subtitle">Stored in localStorage (<span class="tabular">dream_users</span>)</div>
+            </div>
+            <input id="adminUsersSearch" class="input" type="search" placeholder="Search name, mobile, or code..." style="max-width:260px;min-height:40px;" />
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Mobile Number</th>
+                  <th>Password</th>
+                  <th>Balance</th>
+                  <th>Referral Code</th>
+                  <th>Referred By</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="adminUsersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3 id="confirmModalTitle" class="font-display" style="font-size:18px;font-weight:800;margin-bottom:6px;">Confirm Action</h3>
+      <p id="confirmModalMsg" style="font-size:13.5px;color:var(--text-secondary);margin-bottom:18px;"></p>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" id="confirmCancelBtn" class="btn-sm btn-dark" style="min-height:40px;padding:0 16px;">Cancel</button>
+        <button type="button" id="confirmOkBtn" class="btn-sm btn-red" style="min-height:40px;padding:0 16px;">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ================= CONSTANTS & KEYS ================= */
+      const KEYS = {
+        users: 'dream_users',
+        currentUser: 'dream_current_user',
+        videos: 'dream_videos',
+        activeVideoId: 'dream_active_video_id',
+        deposits: 'dream_deposits',
+        withdrawals: 'dream_withdrawals',
+        settings: 'dream_settings',
+        history: 'dream_history',
+        bets: 'dream_bet_history',
+        emergencyCrash: 'dream_emergency_crash'
+      };
+
+      const ADMIN_PIN = '1234';
+      const BET_LOCK_SECONDS = 2.0;
+      const CRASH_HOLD_MS = 2800;
+      const DEFAULT_VIDEO_URL = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4';
+      const DEFAULT_HISTORY = [3.49, 9.19, 82.69, 1.10, 9.45, 1.87, 5.62, 1.28, 14.30, 2.41];
+
+      /* ================= STATE ================= */
+      let isAdminRoute = false;
+      let activeUserTab = 'game';
+      let activeAdminTab = 'bonus';
+      let activeLiveBetsTab = 'all';
+      let liveFeedPlayers = [];
+      let liveRoundTotalBets = 2175;
+      let liveRoundActiveBets = 1826;
+      let prevRoundSummary = { mult: 3.49, rows: [] };
+      let walletSubTab = 'deposit';
+      let showAllDeposits = false;
+      let showAllWithdrawals = false;
+      let pinBuffer = '';
+      let confirmCallback = null;
+
+      // Game Engine State (2 independent betting panels)
+      let roundNumber = 1;
+      let roundState = 'OPEN'; // 'OPEN' | 'FLYING' | 'CRASHED'
+      const betPanels = [
+        { controlMode: 'bet', betState: 'IDLE', activeBetAmount: 0, activeBetWonAmount: 0, betId: null },
+        { controlMode: 'bet', betState: 'IDLE', activeBetAmount: 0, activeBetWonAmount: 0, betId: null }
+      ];
+      let currentMultiplier = 1.00;
+      let currentRoundTime = 0.0;
+      let currentCrashTime = 8.5;
+      let currentVideoObj = null;
+      let activeVideoBlobUrl = null;
+      let videoUsingFallbackClock = true;
+      let lastFrameTs = 0;
+      let virtualClock = 0;
+      let crashHoldTimer = null;
+      let lastHandledCrashNonce = null;
+      let rafId = null;
+      let betLiveTickTimer = null;
+      let crashParticles = [];
+
+      /* ================= HELPERS ================= */
+      function esc(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function fmtMoney(n) {
+        const val = Number(n) || 0;
+        return val.toFixed(2);
+      }
+
+      function fmtDate(iso) {
+        try {
+          const d = new Date(iso);
+          return d.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function uid(prefix) {
+        return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+      }
+
+      function readJSON(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (!raw) return fallback;
+          return JSON.parse(raw);
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      function writeJSON(key, val) {
+        try {
+          localStorage.setItem(key, JSON.stringify(val));
+        } catch (e) {
+          toast('Storage limit reached. Try clearing old items or using a URL instead of a large file.', 'error');
+        }
+      }
+
+      function calcMultiplier(t) {
+        if (t <= BET_LOCK_SECONDS) return 1.00;
+        const dt = t - BET_LOCK_SECONDS;
+        const m = 1 + 0.18 * dt + 0.045 * dt * dt;
+        return Math.max(1.00, Number(m.toFixed(2)));
+      }
+
+      function toast(message, type) {
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        el.className = 'toast ' + (type || 'info');
+        const color = type === 'success' ? '#4ADE80' : type === 'error' ? '#F87171' : type === 'warning' ? '#FFD600' : '#60A5FA';
+        el.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2.4"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><span>${esc(message)}</span>`;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.2s ease';
+          setTimeout(() => el.remove(), 220);
+        }, 3200);
+      }
+
+      function copyText(text, label) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => toast(label + ' copied!', 'success')).catch(() => fallbackCopy(text, label));
+        } else {
+          fallbackCopy(text, label);
+        }
+      }
+
+      function fallbackCopy(text, label) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          toast(label + ' copied!', 'success');
+        } catch (e) {
+          toast('Unable to copy automatically', 'warning');
+        }
+        ta.remove();
+      }
+
+      function openConfirm(title, message, okLabel, onOk) {
+        document.getElementById('confirmModalTitle').textContent = title;
+        document.getElementById('confirmModalMsg').textContent = message;
+        document.getElementById('confirmOkBtn').textContent = okLabel || 'Confirm';
+        confirmCallback = onOk;
+        document.getElementById('confirmModal').classList.remove('hidden');
+      }
+
+      function closeConfirm() {
+        document.getElementById('confirmModal').classList.add('hidden');
+        confirmCallback = null;
+      }
+
+      /* ================= INDEXEDDB FOR LOCAL VIDEO FILES ================= */
+      const IDB_NAME = 'dream_aviator_media';
+      const IDB_STORE = 'videos';
+
+      function openMediaDB() {
+        return new Promise((resolve, reject) => {
+          if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
+          const req = indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = function (e) {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) {
+              db.createObjectStore(IDB_STORE);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function saveVideoBlob(key, blob) {
+        const db = await openMediaDB();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put(blob, key);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => reject(tx.error);
+        });
+      }
+
+      async function getVideoBlob(key) {
+        const db = await openMediaDB();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).get(key);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function deleteVideoBlob(key) {
+        try {
+          const db = await openMediaDB();
+          return new Promise((resolve) => {
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            tx.objectStore(IDB_STORE).delete(key);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          });
+        } catch (e) {
+          return false;
+        }
+      }
+
+      /* ================= DATABASE INITIALIZATION ================= */
+      function initDatabase() {
+        if (!localStorage.getItem(KEYS.users)) writeJSON(KEYS.users, []);
+        if (!localStorage.getItem(KEYS.deposits)) writeJSON(KEYS.deposits, []);
+        if (!localStorage.getItem(KEYS.withdrawals)) writeJSON(KEYS.withdrawals, []);
+        if (!localStorage.getItem(KEYS.bets)) writeJSON(KEYS.bets, []);
+        if (!localStorage.getItem(KEYS.history)) writeJSON(KEYS.history, DEFAULT_HISTORY.slice());
+        if (!localStorage.getItem(KEYS.settings)) {
+          writeJSON(KEYS.settings, { upiId: 'aviator@upi', qrCodeUrl: '', qrIsDataUrl: false });
+        } else {
+          const curSettings = readJSON(KEYS.settings, {});
+          if (curSettings.upiId === 'dreamaviator@upi') {
+            curSettings.upiId = 'aviator@upi';
+            writeJSON(KEYS.settings, curSettings);
+          }
+        }
+        const videos = readJSON(KEYS.videos, null);
+        if (!videos || !Array.isArray(videos) || videos.length === 0) {
+          const defaultVid = {
+            id: 'vid_default_1',
+            title: 'Default Flight Clip',
+            url: DEFAULT_VIDEO_URL,
+            isLocal: false,
+            localKey: '',
+            crashTime: 8.5,
+            createdAt: new Date().toISOString()
+          };
+          writeJSON(KEYS.videos, [defaultVid]);
+          localStorage.setItem(KEYS.activeVideoId, defaultVid.id);
+        } else if (!localStorage.getItem(KEYS.activeVideoId)) {
+          localStorage.setItem(KEYS.activeVideoId, videos[0].id);
+        }
+        const nonceRaw = localStorage.getItem(KEYS.emergencyCrash);
+        if (nonceRaw) lastHandledCrashNonce = nonceRaw;
+      }
+
+      function getUsers() { return readJSON(KEYS.users, []); }
+      function saveUsers(users) { writeJSON(KEYS.users, users); }
+      function getDeposits() { return readJSON(KEYS.deposits, []); }
+      function saveDeposits(list) { writeJSON(KEYS.deposits, list); }
+      function getWithdrawals() { return readJSON(KEYS.withdrawals, []); }
+      function saveWithdrawals(list) { writeJSON(KEYS.withdrawals, list); }
+      function getBets() { return readJSON(KEYS.bets, []); }
+      function saveBets(list) { writeJSON(KEYS.bets, list); }
+      function getHistory() { return readJSON(KEYS.history, DEFAULT_HISTORY.slice()); }
+      function saveHistory(list) { writeJSON(KEYS.history, list.slice(0, 20)); }
+      function getSettings() { return readJSON(KEYS.settings, { upiId: 'aviator@upi', qrCodeUrl: '', qrIsDataUrl: false }); }
+      function saveSettings(s) { writeJSON(KEYS.settings, s); }
+      function getVideos() { return readJSON(KEYS.videos, []); }
+      function saveVideos(list) { writeJSON(KEYS.videos, list); }
+
+      function getActiveVideoObj() {
+        const list = getVideos();
+        const activeId = localStorage.getItem(KEYS.activeVideoId);
+        return list.find(v => v.id === activeId) || list[0] || {
+          id: 'vid_default_1',
+          title: 'Default Flight Clip',
+          url: DEFAULT_VIDEO_URL,
+          isLocal: false,
+          localKey: '',
+          crashTime: 8.5
+        };
+      }
+
+      function getCurrentUser() {
+        const mob = localStorage.getItem(KEYS.currentUser);
+        if (!mob) return null;
+        return getUsers().find(u => u.mobile === mob) || null;
+      }
+
+      function updateUserRecord(mobile, mutator) {
+        const users = getUsers();
+        const idx = users.findIndex(u => u.mobile === mobile);
+        if (idx === -1) return null;
+        mutator(users[idx]);
+        users[idx].balance = Math.max(0, Number((Number(users[idx].balance) || 0).toFixed(2)));
+        saveUsers(users);
+        return users[idx];
+      }
+
+      /* ================= VECTOR QR GENERATOR (OFFLINE-SAFE) ================= */
+      function generateQrSvg(upiId) {
+        const size = 25;
+        const seedStr = 'upi://pay?pa=' + (upiId || 'aviator@upi') + '&pn=Aviator&cu=INR';
+        let hash = 2166136261;
+        for (let i = 0; i < seedStr.length; i++) {
+          hash ^= seedStr.charCodeAt(i);
+          hash = Math.imul(hash, 16777619);
+        }
+        function nextRand() {
+          hash ^= hash << 13;
+          hash ^= hash >>> 17;
+          hash ^= hash << 5;
+          return ((hash >>> 0) % 1000) / 1000;
+        }
+
+        const grid = Array.from({ length: size }, () => Array(size).fill(0));
+        function drawFinder(r0, c0) {
+          for (let r = 0; r < 7; r++) {
+            for (let c = 0; c < 7; c++) {
+              const border = r === 0 || r === 6 || c === 0 || c === 6;
+              const center = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+              grid[r0 + r][c0 + c] = (border || center) ? 1 : 0;
+            }
+          }
+        }
+        function isReserved(r, c) {
+          if (r < 8 && c < 8) return true;
+          if (r < 8 && c >= size - 8) return true;
+          if (r >= size - 8 && c < 8) return true;
+          if (r === 6 || c === 6) return true;
+          return false;
+        }
+
+        drawFinder(0, 0);
+        drawFinder(0, size - 7);
+        drawFinder(size - 7, 0);
+        for (let i = 8; i < size - 8; i++) {
+          grid[6][i] = i % 2 === 0 ? 1 : 0;
+          grid[i][6] = i % 2 === 0 ? 1 : 0;
+        }
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (!isReserved(r, c)) {
+              grid[r][c] = nextRand() > 0.48 ? 1 : 0;
+            }
+          }
+        }
+
+        let rects = '';
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (grid[r][c]) {
+              rects += `<rect x="${c + 2}" y="${r + 2}" width="1" height="1" fill="#0E0E10"/>`;
+            }
+          }
+        }
+        return `<svg viewBox="0 0 ${size + 4} ${size + 4}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="UPI QR Code for ${esc(upiId)}"><rect width="${size + 4}" height="${size + 4}" fill="#FFFFFF"/>${rects}</svg>`;
+      }
+
+      function renderQrInto(containerEl, settings) {
+        if (!containerEl) return;
+        const url = (settings && settings.qrCodeUrl || '').trim();
+        if (url) {
+          const img = document.createElement('img');
+          img.src = url;
+          img.alt = 'UPI QR Code for ' + (settings.upiId || 'payment');
+          img.referrerPolicy = 'no-referrer';
+          img.onerror = function () {
+            containerEl.innerHTML = generateQrSvg(settings.upiId);
+          };
+          containerEl.innerHTML = '';
+          containerEl.appendChild(img);
+        } else {
+          containerEl.innerHTML = generateQrSvg(settings ? settings.upiId : 'aviator@upi');
+        }
+      }
+
+      /* ================= ROUTING ================= */
+      function detectRoute() {
+        const params = new URLSearchParams(window.location.search);
+        isAdminRoute = params.get('admin') === 'dream999';
+        const refParam = (params.get('ref') || '').trim().toUpperCase();
+
+        document.getElementById('authScreen').classList.add('hidden');
+        document.getElementById('userApp').classList.add('hidden');
+        document.getElementById('adminPinScreen').classList.add('hidden');
+        document.getElementById('adminDashboard').classList.add('hidden');
+
+        if (isAdminRoute) {
+          stopGameEngine();
+          if (sessionStorage.getItem('dream_admin_unlocked') === '1') {
+            showAdminDashboard();
+          } else {
+            showAdminPinScreen();
+          }
+          return;
+        }
+
+        // Public User Route
+        const user = getCurrentUser();
+        if (!user) {
+          stopGameEngine();
+          showAuthScreen(refParam);
+        } else {
+          showUserApp();
+        }
+      }
+
+      /* ================= AUTH LOGIC ================= */
+      function showAuthScreen(prefillRef) {
+        document.getElementById('authScreen').classList.remove('hidden');
+        if (prefillRef) {
+          switchAuthTab('signup');
+          document.getElementById('signupRef').value = prefillRef;
+          const banner = document.getElementById('refAppliedBanner');
+          banner.textContent = 'Referral code ' + prefillRef + ' applied! Deposit after signup for +20% bonus points.';
+          banner.classList.remove('hidden');
+        } else {
+          switchAuthTab('login');
+        }
+      }
+
+      function switchAuthTab(tab) {
+        const isLogin = tab === 'login';
+        document.getElementById('authTabLogin').classList.toggle('active', isLogin);
+        document.getElementById('authTabSignup').classList.toggle('active', !isLogin);
+        document.getElementById('authTabLogin').setAttribute('aria-selected', String(isLogin));
+        document.getElementById('authTabSignup').setAttribute('aria-selected', String(!isLogin));
+        document.getElementById('loginForm').classList.toggle('hidden', !isLogin);
+        document.getElementById('signupForm').classList.toggle('hidden', isLogin);
+        document.getElementById('loginError').classList.add('hidden');
+        document.getElementById('signupError').classList.add('hidden');
+      }
+
+      function generateUniqueReferralCode(mobile) {
+        const users = getUsers();
+        let base = 'AVI' + mobile.slice(-4);
+        if (!users.some(u => u.myReferralCode === base)) return base;
+        let suffix = 1;
+        while (users.some(u => u.myReferralCode === base + suffix)) suffix++;
+        return base + suffix;
+      }
+
+      function handleLoginSubmit(e) {
+        e.preventDefault();
+        const mobile = document.getElementById('loginMobile').value.replace(/\D/g, '').trim();
+        const password = document.getElementById('loginPassword').value;
+        const errEl = document.getElementById('loginError');
+        errEl.classList.add('hidden');
+
+        if (!/^\d{10}$/.test(mobile)) {
+          errEl.textContent = 'Please enter a valid 10-digit mobile number.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        const user = getUsers().find(u => u.mobile === mobile);
+        if (!user || user.password !== password) {
+          errEl.textContent = 'Invalid mobile number or password.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        localStorage.setItem(KEYS.currentUser, user.mobile);
+        toast('Welcome back, ' + user.name + '!', 'success');
+        document.getElementById('authScreen').classList.add('hidden');
+        showUserApp();
+      }
+
+      function handleSignupSubmit(e) {
+        e.preventDefault();
+        const name = document.getElementById('signupName').value.trim();
+        const mobile = document.getElementById('signupMobile').value.replace(/\D/g, '').trim();
+        const password = document.getElementById('signupPassword').value;
+        const referredBy = document.getElementById('signupRef').value.trim().toUpperCase();
+        const errEl = document.getElementById('signupError');
+        errEl.classList.add('hidden');
+
+        if (name.length < 2) {
+          errEl.textContent = 'Please enter your full name.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        if (!/^\d{10}$/.test(mobile)) {
+          errEl.textContent = 'Please enter a valid 10-digit mobile number.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        if (password.length < 4) {
+          errEl.textContent = 'Password must be at least 4 characters.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        const users = getUsers();
+        if (users.some(u => u.mobile === mobile)) {
+          errEl.textContent = 'This mobile number is already registered. Please log in.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        const newUser = {
+          id: uid('usr'),
+          name: name,
+          mobile: mobile,
+          password: password,
+          balance: 0,
+          myReferralCode: generateUniqueReferralCode(mobile),
+          referredBy: referredBy,
+          firstDepositDone: false,
+          referralEarnings: 0,
+          bonusHistory: [],
+          createdAt: new Date().toISOString()
+        };
+        users.push(newUser);
+        saveUsers(users);
+        localStorage.setItem(KEYS.currentUser, newUser.mobile);
+        toast('Account created! Welcome to Aviator.', 'success');
+        document.getElementById('authScreen').classList.add('hidden');
+        showUserApp();
+      }
+
+      /* ================= USER APP NAVIGATION & RENDERING ================= */
+      function showUserApp() {
+        document.getElementById('userApp').classList.remove('hidden');
+        switchUserTab(activeUserTab || 'game');
+        refreshAllUserUI();
+        startGameEngine();
+      }
+
+      function switchUserTab(tab) {
+        activeUserTab = tab;
+        const map = { game: 'tabGame', wallet: 'tabWallet', refer: 'tabRefer', support: 'tabSupport', profile: 'tabProfile' };
+        Object.keys(map).forEach(k => {
+          const sec = document.getElementById(map[k]);
+          if (sec) sec.classList.toggle('hidden', k !== tab);
+        });
+        document.querySelectorAll('[data-nav]').forEach(btn => {
+          btn.classList.toggle('active', btn.getAttribute('data-nav') === tab);
+        });
+        refreshAllUserUI();
+      }
+
+      function generateLiveRoundFeed() {
+        const maskedIds = ['7***4', '5***2', '6***3', '9***1', '4***8', '8***5', '3***7', '2***9', '6***0', '1***6', '8***2', '9***4'];
+        const stakes = [10, 20, 50, 100, 200, 500, 1000, 1500, 2500];
+        liveRoundTotalBets = 2120 + Math.floor(Math.random() * 140);
+        liveRoundActiveBets = Math.floor(liveRoundTotalBets * (0.78 + Math.random() * 0.14));
+        liveFeedPlayers = maskedIds.map((id, i) => {
+          const amt = stakes[Math.floor(Math.random() * stakes.length)];
+          const targetMult = Number((1.12 + Math.pow(Math.random(), 1.8) * 9.5).toFixed(2));
+          return {
+            id: id,
+            initial: id[0],
+            amount: amt,
+            targetMult: targetMult,
+            cashedOut: false,
+            winMult: 0,
+            winAmount: 0,
+            rowOrder: i
+          };
+        });
+      }
+
+      function updateLiveFeedProgress() {
+        if (!liveFeedPlayers.length) return;
+        let totalWin = 0;
+        let changed = false;
+        liveFeedPlayers.forEach(p => {
+          if (roundState === 'FLYING' && !p.cashedOut && currentMultiplier >= p.targetMult) {
+            p.cashedOut = true;
+            p.winMult = p.targetMult;
+            p.winAmount = Number((p.amount * p.winMult).toFixed(2));
+            changed = true;
+          }
+          if (p.cashedOut) totalWin += p.winAmount;
+        });
+        const cntEl = document.getElementById('liveBetsCounterVal');
+        const winEl = document.getElementById('liveTotalWinVal');
+        if (cntEl) cntEl.textContent = liveRoundActiveBets + '/' + liveRoundTotalBets;
+        if (winEl) winEl.textContent = fmtMoney(totalWin);
+        if (changed && activeLiveBetsTab === 'all') {
+          renderLiveBetsPanel();
+        }
+      }
+
+      function renderLiveBetsPanel() {
+        const allListEl = document.getElementById('liveAllBetsList');
+        const prevListEl = document.getElementById('livePrevBetsList');
+        const prevMultEl = document.getElementById('prevRoundMult');
+        if (!allListEl) return;
+
+        const rows = [...liveFeedPlayers].sort((a, b) => (b.cashedOut ? 1 : 0) - (a.cashedOut ? 1 : 0));
+        allListEl.innerHTML = rows.map(p => {
+          const multCls = p.winMult >= 10 ? 'high' : p.winMult < 2 ? 'low' : '';
+          return `
+            <div class="live-bet-row ${p.cashedOut ? 'winner' : ''}">
+              <div class="live-player-cell">
+                <span class="mini-avatar">${esc(p.initial)}</span>
+                <span>${esc(p.id)}</span>
+              </div>
+              <div class="tabular" style="text-align:right;font-weight:600;color:#E5E7EB;">${fmtMoney(p.amount)}</div>
+              <div style="text-align:center;">${p.cashedOut ? `<span class="live-mult-pill ${multCls}">${p.winMult.toFixed(2)}x</span>` : `<span style="color:var(--text-muted);font-size:11px;">—</span>`}</div>
+              <div class="tabular" style="text-align:right;font-weight:700;color:${p.cashedOut ? '#4ADE80' : 'var(--text-muted)'};">${p.cashedOut ? fmtMoney(p.winAmount) : '—'}</div>
+            </div>
+          `;
+        }).join('');
+
+        if (prevMultEl && prevListEl) {
+          const pm = Number(prevRoundSummary.mult) || 3.49;
+          prevMultEl.textContent = pm.toFixed(2) + 'x';
+          prevMultEl.style.color = pm >= 10 ? '#EB5757' : pm >= 2 ? '#9B51E0' : '#2F80ED';
+          const prevRows = prevRoundSummary.rows.length ? prevRoundSummary.rows : [
+            { id: '7***4', initial: '7', amount: 500, cashedOut: true, winMult: 2.15, winAmount: 1075 },
+            { id: '5***2', initial: '5', amount: 200, cashedOut: true, winMult: 3.10, winAmount: 620 },
+            { id: '6***3', initial: '6', amount: 100, cashedOut: false, winMult: 0, winAmount: 0 }
+          ];
+          prevListEl.innerHTML = prevRows.map(p => {
+            const multCls = p.winMult >= 10 ? 'high' : p.winMult < 2 ? 'low' : '';
+            return `
+              <div class="live-bet-row ${p.cashedOut ? 'winner' : ''}">
+                <div class="live-player-cell">
+                  <span class="mini-avatar">${esc(p.initial)}</span>
+                  <span>${esc(p.id)}</span>
+                </div>
+                <div class="tabular" style="text-align:right;font-weight:600;">${fmtMoney(p.amount)}</div>
+                <div style="text-align:center;">${p.cashedOut ? `<span class="live-mult-pill ${multCls}">${p.winMult.toFixed(2)}x</span>` : '<span style="color:var(--text-muted);">—</span>'}</div>
+                <div class="tabular" style="text-align:right;font-weight:700;color:${p.cashedOut ? '#4ADE80' : 'var(--text-muted)'};">${p.cashedOut ? fmtMoney(p.winAmount) : '—'}</div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      function switchLiveBetsTab(tab) {
+        activeLiveBetsTab = tab;
+        document.querySelectorAll('[data-bets-tab]').forEach(btn => {
+          const isAct = btn.getAttribute('data-bets-tab') === tab;
+          btn.classList.toggle('active', isAct);
+          btn.setAttribute('aria-selected', String(isAct));
+        });
+        document.getElementById('liveAllBetsPanel').classList.toggle('hidden', tab !== 'all');
+        document.getElementById('liveMyBetsPanel').classList.toggle('hidden', tab !== 'my');
+        document.getElementById('livePrevPanel').classList.toggle('hidden', tab !== 'previous');
+        document.getElementById('liveSummaryBar').classList.toggle('hidden', tab !== 'all');
+        renderLiveBetsPanel();
+        renderUserBets('gameMyBetsList', 12);
+      }
+
+      function renderSupportTickets() {
+        const el = document.getElementById('supportTicketsList');
+        if (!el) return;
+        const user = getCurrentUser();
+        if (!user) return;
+        const list = readJSON('dream_support_tickets', []).filter(t => t.userMobile === user.mobile);
+        if (list.length === 0) {
+          el.innerHTML = `<div class="empty-state" style="padding:10px 0;">No support tickets submitted yet.</div>`;
+          return;
+        }
+        el.innerHTML = list.slice(0, 6).map(t => `
+          <div class="list-row">
+            <div style="min-width:0;">
+              <div style="font-weight:600;font-size:12.5px;">${esc(t.topic)}</div>
+              <div style="font-size:11.5px;color:var(--text-muted);" class="truncate">${esc(t.message)} · ${esc(fmtDate(t.createdAt))}</div>
+            </div>
+            <span class="status-text status-pending">OPEN</span>
+          </div>
+        `).join('');
+      }
+
+      function refreshUserBalances() {
+        const user = getCurrentUser();
+        if (!user) return;
+        const balStr = fmtMoney(user.balance);
+        document.getElementById('headerUserName').textContent = user.name;
+        document.getElementById('headerAvatar').textContent = (user.name[0] || 'A').toUpperCase();
+        document.getElementById('topWalletBalance').textContent = '₹ ' + balStr;
+        document.getElementById('subHeaderBalance').textContent = balStr;
+        document.getElementById('betPanelBalance').textContent = '₹ ' + balStr;
+        document.getElementById('walletMainBalance').textContent = '₹ ' + balStr;
+        document.getElementById('walletRefEarned').textContent = '₹ ' + fmtMoney(user.referralEarnings);
+        document.getElementById('walletUserName').textContent = user.name;
+        document.getElementById('walletUserMobile').textContent = user.mobile;
+        document.getElementById('withdrawAvailBalance').textContent = '₹ ' + balStr;
+        document.getElementById('profileBalanceStat').textContent = '₹ ' + balStr;
+        renderLiveBetsPanel();
+        renderSupportTickets();
+      }
+
+      function renderHistoryStrip() {
+        const strip = document.getElementById('historyStrip');
+        const list = getHistory();
+        strip.innerHTML = list.map(m => {
+          const val = Number(m) || 1;
+          const cls = val >= 10 ? 'mult-high' : val >= 2 ? 'mult-mid' : 'mult-low';
+          return `<span class="mult-chip ${cls}">${val.toFixed(2)}x</span>`;
+        }).join('');
+      }
+
+      function renderUserBets(containerId, limit) {
+        const el = document.getElementById(containerId);
+        const user = getCurrentUser();
+        if (!user) return;
+        const list = getBets().filter(b => b.userMobile === user.mobile).slice(0, limit || 12);
+        if (list.length === 0) {
+          el.innerHTML = `<div class="empty-state">No bets placed yet. Tap BET during the first 2 seconds of a round.</div>`;
+          return;
+        }
+        el.innerHTML = list.map(b => {
+          const statusCls = b.status === 'WON' ? 'status-won' : b.status === 'CRASHED' ? 'status-crashed' : 'status-pending';
+          const rightText = b.status === 'WON'
+            ? `+₹ ${fmtMoney(b.payout)} (${Number(b.multiplier).toFixed(2)}x)`
+            : b.status === 'CRASHED'
+              ? `-₹ ${fmtMoney(b.amount)}`
+              : `₹ ${fmtMoney(b.amount)}`;
+          return `
+            <div class="list-row">
+              <div>
+                <div style="font-weight:600;">Bet ₹ ${fmtMoney(b.amount)}</div>
+                <div style="font-size:11.5px;color:var(--text-muted);">${esc(fmtDate(b.createdAt))}</div>
+              </div>
+              <div style="text-align:right;">
+                <div class="tabular ${statusCls}" style="font-weight:700;font-size:13px;">${esc(rightText)}</div>
+                <div class="status-text ${statusCls}" style="font-size:11px;">${esc(b.status)}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderWalletSection() {
+        const user = getCurrentUser();
+        if (!user) return;
+        const settings = getSettings();
+        document.getElementById('walletUpiId').textContent = settings.upiId || 'aviator@upi';
+        renderQrInto(document.getElementById('walletQrContainer'), settings);
+
+        const deps = getDeposits().filter(d => d.userMobile === user.mobile);
+        const depListEl = document.getElementById('userDepositsList');
+        if (deps.length === 0) {
+          depListEl.innerHTML = `<div class="empty-state">No deposit requests yet.</div>`;
+        } else {
+          depListEl.innerHTML = deps.map(d => {
+            const cls = d.status === 'APPROVED' ? 'status-approved' : d.status === 'REJECTED' ? 'status-rejected' : 'status-pending';
+            return `
+              <div class="list-row">
+                <div>
+                  <div style="font-weight:700;" class="tabular">₹ ${fmtMoney(d.amount)}</div>
+                  <div style="font-size:11.5px;color:var(--text-muted);" class="tabular">UTR: ${esc(d.utr)} · ${esc(fmtDate(d.createdAt))}</div>
+                </div>
+                <span class="status-text ${cls}">${esc(d.status)}</span>
+              </div>
+            `;
+          }).join('');
+        }
+
+        const wds = getWithdrawals().filter(w => w.userMobile === user.mobile);
+        const wdListEl = document.getElementById('userWithdrawalsList');
+        if (wds.length === 0) {
+          wdListEl.innerHTML = `<div class="empty-state">No withdrawal requests yet.</div>`;
+        } else {
+          wdListEl.innerHTML = wds.map(w => {
+            const cls = w.status === 'PAID' ? 'status-paid' : w.status === 'REJECTED' ? 'status-rejected' : 'status-pending';
+            const label = w.status === 'REJECTED' ? 'REJECTED (REFUNDED)' : w.status;
+            return `
+              <div class="list-row">
+                <div>
+                  <div style="font-weight:700;" class="tabular">₹ ${fmtMoney(w.amount)}</div>
+                  <div style="font-size:11.5px;color:var(--text-muted);max-width:200px;" class="truncate">${esc(w.payoutDetails)} · ${esc(fmtDate(w.createdAt))}</div>
+                </div>
+                <span class="status-text ${cls}">${esc(label)}</span>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      function renderReferSection() {
+        const user = getCurrentUser();
+        if (!user) return;
+        const allUsers = getUsers();
+        const friends = allUsers.filter(u => u.referredBy && u.referredBy.toUpperCase() === user.myReferralCode.toUpperCase());
+
+        document.getElementById('refCountStat').textContent = String(friends.length);
+        document.getElementById('refEarnedStat').textContent = '₹ ' + fmtMoney(user.referralEarnings);
+        document.getElementById('refFirstDepStat').textContent = user.firstDepositDone ? 'Completed' : 'Pending';
+        document.getElementById('myRefCodeDisplay').textContent = user.myReferralCode;
+
+        const shareUrl = new URL(window.location.href);
+        shareUrl.searchParams.delete('admin');
+        shareUrl.searchParams.set('ref', user.myReferralCode);
+        document.getElementById('myRefLinkInput').value = shareUrl.toString();
+
+        const el = document.getElementById('referredFriendsList');
+        if (friends.length === 0) {
+          el.innerHTML = `<div class="empty-state">Share your link to invite friends and earn 20% bonus points on their 1st approved deposit.</div>`;
+        } else {
+          el.innerHTML = friends.map(f => `
+            <div class="list-row">
+              <div>
+                <div style="font-weight:600;">${esc(f.name)}</div>
+                <div style="font-size:11.5px;color:var(--text-muted);" class="tabular">${esc(f.mobile)} · Joined ${esc(fmtDate(f.createdAt))}</div>
+              </div>
+              <span class="status-text ${f.firstDepositDone ? 'status-approved' : 'status-pending'}">${f.firstDepositDone ? 'BONUS EARNED' : 'WAITING DEPOSIT'}</span>
+            </div>
+          `).join('');
+        }
+      }
+
+      function renderProfileSection() {
+        const user = getCurrentUser();
+        if (!user) return;
+        document.getElementById('profileAvatar').textContent = (user.name[0] || 'D').toUpperCase();
+        document.getElementById('profileName').textContent = user.name;
+        document.getElementById('profileMobile').textContent = user.mobile;
+        document.getElementById('profileRefCode').textContent = user.myReferralCode;
+
+        const myBets = getBets().filter(b => b.userMobile === user.mobile);
+        document.getElementById('profileBetsStat').textContent = String(myBets.length);
+        document.getElementById('profileWinsStat').textContent = String(myBets.filter(b => b.status === 'WON').length);
+
+        const bhEl = document.getElementById('profileBonusHistory');
+        const bh = Array.isArray(user.bonusHistory) ? user.bonusHistory : [];
+        if (bh.length === 0) {
+          bhEl.innerHTML = `<div class="empty-state">No bonuses received yet.</div>`;
+        } else {
+          bhEl.innerHTML = bh.slice(0, 20).map(item => `
+            <div class="list-row">
+              <div>
+                <div style="font-weight:600;">${esc(item.note || 'Bonus')}</div>
+                <div style="font-size:11.5px;color:var(--text-muted);">${esc(fmtDate(item.date))}</div>
+              </div>
+              <span class="tabular status-approved" style="font-weight:700;">+₹ ${fmtMoney(item.amount)}</span>
+            </div>
+          `).join('');
+        }
+        renderUserBets('profileBetHistory', 15);
+      }
+
+      function refreshAllUserUI() {
+        refreshUserBalances();
+        renderHistoryStrip();
+        renderUserBets('gameMyBetsList', 8);
+        renderWalletSection();
+        renderReferSection();
+        renderProfileSection();
+        updateAllBetButtonsUI();
+      }
+
+      /* ================= WALLET SUB-TABS & FORMS ================= */
+      function setWalletSubTab(mode) {
+        walletSubTab = mode;
+        const isDep = mode === 'deposit';
+        document.getElementById('openDepositCardBtn').classList.toggle('selected', isDep);
+        document.getElementById('openWithdrawCardBtn').classList.toggle('selected', !isDep);
+        document.getElementById('depositSection').classList.toggle('hidden', !isDep);
+        document.getElementById('withdrawSection').classList.toggle('hidden', isDep);
+      }
+
+      function handleDepositSubmit(e) {
+        e.preventDefault();
+        const user = getCurrentUser();
+        if (!user) return;
+        const amt = Number(document.getElementById('depositAmount').value);
+        const utr = document.getElementById('depositUtr').value.replace(/\D/g, '').trim();
+        const errEl = document.getElementById('depositError');
+        errEl.classList.add('hidden');
+
+        if (!Number.isFinite(amt) || amt <= 0) {
+          errEl.textContent = 'Enter a valid deposit amount greater than 0.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        if (!/^\d{12}$/.test(utr)) {
+          errEl.textContent = 'Please enter a valid 12-digit UTR number.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        const deposits = getDeposits();
+        if (deposits.some(d => d.utr === utr)) {
+          errEl.textContent = 'This UTR number has already been submitted.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        deposits.unshift({
+          id: uid('dep'),
+          userId: user.id,
+          userName: user.name,
+          userMobile: user.mobile,
+          amount: Number(amt.toFixed(2)),
+          utr: utr,
+          status: 'PENDING',
+          bonusCredited: false,
+          createdAt: new Date().toISOString(),
+          processedAt: null
+        });
+        saveDeposits(deposits);
+        document.getElementById('depositForm').reset();
+        toast('Deposit request submitted! Awaiting approval.', 'success');
+        renderWalletSection();
+      }
+
+      function handleWithdrawSubmit(e) {
+        e.preventDefault();
+        const user = getCurrentUser();
+        if (!user) return;
+        const amt = Number(document.getElementById('withdrawAmount').value);
+        const payout = document.getElementById('withdrawPayout').value.trim();
+        const errEl = document.getElementById('withdrawError');
+        errEl.classList.add('hidden');
+
+        if (!Number.isFinite(amt) || amt <= 0) {
+          errEl.textContent = 'Enter a valid withdrawal amount greater than 0.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        if (amt > user.balance) {
+          errEl.textContent = 'Insufficient balance. Maximum available: ₹ ' + fmtMoney(user.balance);
+          errEl.classList.remove('hidden');
+          return;
+        }
+        if (payout.length < 5) {
+          errEl.textContent = 'Please enter your valid UPI ID or bank details.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        // IMMEDIATELY deduct withdrawal amount from user's Wallet balance
+        updateUserRecord(user.mobile, (u) => {
+          u.balance = Number((u.balance - amt).toFixed(2));
+        });
+
+        const wds = getWithdrawals();
+        wds.unshift({
+          id: uid('wd'),
+          userId: user.id,
+          userName: user.name,
+          userMobile: user.mobile,
+          amount: Number(amt.toFixed(2)),
+          payoutDetails: payout,
+          status: 'PENDING',
+          createdAt: new Date().toISOString(),
+          processedAt: null
+        });
+        saveWithdrawals(wds);
+        document.getElementById('withdrawForm').reset();
+        toast('₹ ' + fmtMoney(amt) + ' deducted & withdrawal submitted!', 'success');
+        refreshAllUserUI();
+      }
+
+      /* ================= VIDEO-SYNC GAMEPLAY ENGINE ================= */
+      async function loadActiveVideoSource() {
+        const videoEl = document.getElementById('gameVideo');
+        const nextObj = getActiveVideoObj();
+        currentVideoObj = nextObj;
+        currentCrashTime = Math.max(2.5, Number(nextObj.crashTime) || 8.5);
+
+        document.getElementById('videoSourceNote').textContent = 'Round #' + roundNumber + ' · ' + (nextObj.title || 'Live Video Sync');
+        document.getElementById('crashRuleNote').textContent = 'Lock 2.0s · Auto-crash ' + currentCrashTime.toFixed(1) + 's';
+        const lockPct = Math.min(100, Math.max(4, (BET_LOCK_SECONDS / currentCrashTime) * 100));
+        document.getElementById('lockMarker').style.left = lockPct.toFixed(2) + '%';
+
+        if (activeVideoBlobUrl) {
+          URL.revokeObjectURL(activeVideoBlobUrl);
+          activeVideoBlobUrl = null;
+        }
+
+        let targetSrc = nextObj.url || '';
+        if (nextObj.isLocal && nextObj.localKey) {
+          try {
+            const blob = await getVideoBlob(nextObj.localKey);
+            if (blob) {
+              activeVideoBlobUrl = URL.createObjectURL(blob);
+              targetSrc = activeVideoBlobUrl;
+            }
+          } catch (e) {
+            targetSrc = '';
+          }
+        }
+
+        if (!targetSrc) {
+          videoUsingFallbackClock = true;
+          videoEl.removeAttribute('src');
+          videoEl.style.opacity = '0';
+          return;
+        }
+
+        videoUsingFallbackClock = true;
+        videoEl.style.opacity = '0';
+        videoEl.src = targetSrc;
+        videoEl.load();
+        try {
+          videoEl.currentTime = 0;
+          const p = videoEl.play();
+          if (p && p.catch) p.catch(() => {});
+        } catch (e) {}
+      }
+
+      function setupVideoListeners() {
+        const videoEl = document.getElementById('gameVideo');
+        videoEl.addEventListener('canplay', () => {
+          videoUsingFallbackClock = false;
+          videoEl.style.opacity = '1';
+          if (roundState !== 'CRASHED') {
+            const p = videoEl.play();
+            if (p && p.catch) p.catch(() => {});
+          }
+        });
+        videoEl.addEventListener('playing', () => {
+          videoUsingFallbackClock = false;
+          videoEl.style.opacity = '1';
+        });
+        videoEl.addEventListener('error', () => {
+          videoUsingFallbackClock = true;
+          videoEl.style.opacity = '0';
+        });
+        videoEl.addEventListener('timeupdate', () => {
+          if (!videoUsingFallbackClock && roundState !== 'CRASHED') {
+            // Sync strictly to video.currentTime
+            syncRoundClock(videoEl.currentTime);
+          }
+        });
+        videoEl.addEventListener('ended', () => {
+          // If clip is shorter than crashTime, keep round clock running smoothly via fallback clock
+          if (roundState !== 'CRASHED' && currentRoundTime < currentCrashTime) {
+            videoUsingFallbackClock = true;
+            virtualClock = currentRoundTime;
+          }
+        });
+      }
+
+      function startGameEngine() {
+        if (rafId) return;
+        loadActiveVideoSource();
+        startNewRound();
+        lastFrameTs = performance.now();
+        rafId = requestAnimationFrame(gameLoop);
+        if (!betLiveTickTimer) {
+          betLiveTickTimer = setInterval(() => {
+            if (betPanels.some(p => p.betState === 'BET_PLACED')) updateAllBetButtonsUI();
+          }, 100);
+        }
+      }
+
+      function stopGameEngine() {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        if (betLiveTickTimer) {
+          clearInterval(betLiveTickTimer);
+          betLiveTickTimer = null;
+        }
+        if (crashHoldTimer) {
+          clearTimeout(crashHoldTimer);
+          crashHoldTimer = null;
+        }
+        const videoEl = document.getElementById('gameVideo');
+        if (videoEl) {
+          try { videoEl.pause(); } catch (e) {}
+        }
+      }
+
+      function startNewRound() {
+        if (crashHoldTimer) {
+          clearTimeout(crashHoldTimer);
+          crashHoldTimer = null;
+        }
+        roundState = 'OPEN';
+        betPanels.forEach(p => {
+          p.betState = 'IDLE';
+          p.activeBetAmount = 0;
+          p.activeBetWonAmount = 0;
+          p.betId = null;
+        });
+        currentMultiplier = 1.00;
+        currentRoundTime = 0.0;
+        virtualClock = 0.0;
+        crashParticles = [];
+        generateLiveRoundFeed();
+        renderLiveBetsPanel();
+
+        const activeObj = getActiveVideoObj();
+        if (!currentVideoObj || currentVideoObj.id !== activeObj.id || currentVideoObj.url !== activeObj.url || currentVideoObj.crashTime !== activeObj.crashTime) {
+          loadActiveVideoSource();
+        } else {
+          currentCrashTime = Math.max(2.5, Number(activeObj.crashTime) || 8.5);
+          document.getElementById('videoSourceNote').textContent = 'Round #' + roundNumber + ' · ' + (activeObj.title || 'Live Video Sync');
+          document.getElementById('crashRuleNote').textContent = 'Lock 2.0s · Auto-crash ' + currentCrashTime.toFixed(1) + 's';
+          const videoEl = document.getElementById('gameVideo');
+          if (videoEl.src) {
+            try {
+              videoEl.currentTime = 0;
+              const p = videoEl.play();
+              if (p && p.catch) p.catch(() => {});
+            } catch (e) {}
+          }
+        }
+        updateGameHUD();
+        updateAllBetButtonsUI();
+      }
+
+      function syncRoundClock(t) {
+        if (roundState === 'CRASHED') return;
+        currentRoundTime = Math.max(0, t);
+
+        if (currentRoundTime >= currentCrashTime) {
+          triggerCrash(false);
+          return;
+        }
+
+        if (currentRoundTime <= BET_LOCK_SECONDS) {
+          roundState = 'OPEN';
+          currentMultiplier = 1.00;
+        } else {
+          roundState = 'FLYING';
+          currentMultiplier = calcMultiplier(currentRoundTime);
+        }
+      }
+
+      function triggerCrash(isEmergency) {
+        if (roundState === 'CRASHED') return;
+        roundState = 'CRASHED';
+        const crashMult = isEmergency ? Math.max(1.00, currentMultiplier) : calcMultiplier(currentCrashTime);
+        currentMultiplier = crashMult;
+
+        // Every panel with an active Orange button loses its deducted bet independently
+        let lostTotal = 0;
+        let lostPanels = 0;
+        const bets = getBets();
+        betPanels.forEach(p => {
+          if (p.betState === 'BET_PLACED') {
+            p.betState = 'CRASHED';
+            lostTotal += p.activeBetAmount;
+            lostPanels++;
+            if (p.betId) {
+              const b = bets.find(x => x.id === p.betId);
+              if (b) {
+                b.status = 'CRASHED';
+                b.multiplier = crashMult;
+              }
+            }
+          }
+        });
+        if (lostPanels > 0) {
+          saveBets(bets);
+          toast('CRASHED @ ' + crashMult.toFixed(2) + 'x! Lost ₹ ' + fmtMoney(lostTotal), 'error');
+        }
+
+        // Log crash multiplier in top history bar
+        prevRoundSummary = {
+          mult: Number(crashMult.toFixed(2)),
+          rows: liveFeedPlayers.slice(0, 10).map(p => ({ ...p }))
+        };
+        const hist = getHistory();
+        hist.unshift(Number(crashMult.toFixed(2)));
+        saveHistory(hist);
+        renderHistoryStrip();
+        renderUserBets('gameMyBetsList', 12);
+        renderLiveBetsPanel();
+
+        // Spawn subtle spark particles on canvas
+        crashParticles = Array.from({ length: 18 }, () => ({
+          x: 0.72, y: 0.32,
+          vx: (Math.random() - 0.5) * 0.45,
+          vy: (Math.random() - 0.5) * 0.45,
+          life: 1
+        }));
+
+        updateGameHUD();
+        updateAllBetButtonsUI();
+
+        roundNumber++;
+        crashHoldTimer = setTimeout(() => {
+          startNewRound();
+        }, CRASH_HOLD_MS);
+      }
+
+      function gameLoop(ts) {
+        const dt = Math.min(0.1, Math.max(0, (ts - lastFrameTs) / 1000));
+        lastFrameTs = ts;
+
+        const videoEl = document.getElementById('gameVideo');
+        if (roundState !== 'CRASHED') {
+          if (!videoUsingFallbackClock && videoEl && !videoEl.paused && videoEl.readyState >= 2) {
+            syncRoundClock(videoEl.currentTime);
+            virtualClock = currentRoundTime;
+          } else {
+            virtualClock += dt;
+            syncRoundClock(virtualClock);
+          }
+        }
+
+        updateGameHUD();
+        updateLiveFeedProgress();
+        // Independent Auto Cash Out trigger per panel when in Auto mode
+        betPanels.forEach((p, idx) => {
+          if (p.controlMode === 'auto' && p.betState === 'BET_PLACED' && roundState === 'FLYING') {
+            const enabled = document.getElementById('autoCashoutEnabled' + idx).checked;
+            const target = Number(document.getElementById('autoCashoutTarget' + idx).value) || 2.0;
+            if (enabled && target >= 1.01 && currentMultiplier >= target) {
+              handleBetActionClick(idx);
+            }
+          }
+        });
+        drawFallbackCanvas(dt);
+        rafId = requestAnimationFrame(gameLoop);
+      }
+
+      function updateGameHUD() {
+        const phaseBadge = document.getElementById('phaseBadge');
+        const centerSub = document.getElementById('centerSubLabel');
+        const centerMult = document.getElementById('centerMultDisplay');
+        const fill = document.getElementById('timelineFill');
+        const timePill = document.getElementById('videoTimePill');
+
+        const pct = Math.min(100, Math.max(0, (currentRoundTime / currentCrashTime) * 100));
+        fill.style.width = pct.toFixed(1) + '%';
+        timePill.textContent = currentRoundTime.toFixed(1) + 's / ' + currentCrashTime.toFixed(1) + 's';
+
+        if (roundState === 'OPEN') {
+          const left = Math.max(0, BET_LOCK_SECONDS - currentRoundTime);
+          phaseBadge.className = 'phase-badge phase-open';
+          phaseBadge.textContent = 'BETTING OPEN (' + Math.ceil(left) + 's)';
+          centerSub.textContent = 'PLACE YOUR BET · ' + left.toFixed(1) + 's';
+          centerMult.textContent = '1.00x';
+          centerMult.className = 'center-mult open';
+          fill.className = 'video-timeline-fill';
+        } else if (roundState === 'FLYING') {
+          phaseBadge.className = 'phase-badge phase-flying';
+          phaseBadge.textContent = 'IN FLIGHT · BET LOCKED';
+          centerSub.textContent = betPanels.some(p => p.betState === 'BET_PLACED') ? 'CASH OUT BEFORE CRASH' : 'ROUND IN PROGRESS';
+          centerMult.textContent = currentMultiplier.toFixed(2) + 'x';
+          centerMult.className = 'center-mult';
+          fill.className = 'video-timeline-fill flying';
+        } else {
+          phaseBadge.className = 'phase-badge phase-crashed';
+          phaseBadge.textContent = 'CRASHED!';
+          centerSub.textContent = 'FLEW AWAY!';
+          centerMult.textContent = currentMultiplier.toFixed(2) + 'x';
+          centerMult.className = 'center-mult crashed';
+          fill.className = 'video-timeline-fill crashed';
+        }
+
+        // Ensure both bet buttons reflect lock immediately when time > 2.0
+        if (betPanels.some(p => p.betState === 'IDLE')) {
+          updateAllBetButtonsUI();
+        }
+        // Update center flight prompt based on whether any panel has an active bet
+        if (roundState === 'FLYING') {
+          centerSub.textContent = betPanels.some(p => p.betState === 'BET_PLACED')
+            ? 'CASH OUT BEFORE CRASH'
+            : 'ROUND IN PROGRESS';
+        }
+      }
+
+      function drawFallbackCanvas(dt) {
+        const canvas = document.getElementById('fallbackCanvas');
+        if (!canvas) return;
+        const rect = canvas.parentElement.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const w = Math.floor(rect.width * dpr);
+        const h = Math.floor(rect.height * dpr);
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+
+        // Sleek dark radar backdrop
+        const bg = ctx.createRadialGradient(w * 0.2, h * 0.85, 10, w * 0.5, h * 0.5, w * 0.85);
+        bg.addColorStop(0, roundState === 'CRASHED' ? 'rgba(220,53,69,0.28)' : 'rgba(229,30,62,0.18)');
+        bg.addColorStop(0.5, '#0D0E14');
+        bg.addColorStop(1, '#07080B');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+
+        // Subtle grid lines
+        ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+        ctx.lineWidth = Math.max(1, dpr);
+        for (let i = 1; i < 6; i++) {
+          const y = (h / 6) * i;
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+        for (let i = 1; i < 8; i++) {
+          const x = (w / 8) * i;
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        }
+
+        // Trajectory curve
+        if (roundState === 'FLYING' || roundState === 'OPEN') {
+          const progress = Math.min(1, Math.max(0.02, (currentRoundTime - BET_LOCK_SECONDS) / Math.max(1, currentCrashTime - BET_LOCK_SECONDS)));
+          const startX = w * 0.06;
+          const startY = h * 0.86;
+          const endX = startX + (w * 0.72) * (roundState === 'OPEN' ? 0.03 : progress);
+          const endY = startY - (h * 0.62) * Math.pow(roundState === 'OPEN' ? 0.03 : progress, 0.82);
+
+          // Shaded area under curve
+          ctx.beginPath();
+          ctx.moveTo(startX, startY);
+          ctx.quadraticCurveTo(startX + (endX - startX) * 0.55, startY, endX, endY);
+          ctx.lineTo(endX, startY);
+          ctx.closePath();
+          const fillGrad = ctx.createLinearGradient(0, endY, 0, startY);
+          fillGrad.addColorStop(0, 'rgba(229, 30, 62, 0.36)');
+          fillGrad.addColorStop(1, 'rgba(229, 30, 62, 0.02)');
+          ctx.fillStyle = fillGrad;
+          ctx.fill();
+
+          // Red flight path stroke
+          ctx.beginPath();
+          ctx.moveTo(startX, startY);
+          ctx.quadraticCurveTo(startX + (endX - startX) * 0.55, startY, endX, endY);
+          ctx.strokeStyle = '#E51E3E';
+          ctx.lineWidth = 3 * dpr;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+
+          // Plane icon at tip
+          ctx.save();
+          ctx.translate(endX, endY);
+          ctx.rotate(roundState === 'OPEN' ? -0.1 : -0.32);
+          ctx.fillStyle = '#E51E3E';
+          ctx.beginPath();
+          ctx.moveTo(-14 * dpr, 4 * dpr);
+          ctx.lineTo(14 * dpr, -2 * dpr);
+          ctx.lineTo(-4 * dpr, -10 * dpr);
+          ctx.lineTo(-8 * dpr, -2 * dpr);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        } else if (roundState === 'CRASHED') {
+          crashParticles.forEach(p => {
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.life = Math.max(0, p.life - dt * 1.1);
+            if (p.life > 0) {
+              ctx.fillStyle = `rgba(255, 77, 94, ${p.life.toFixed(2)})`;
+              ctx.beginPath();
+              ctx.arc(p.x * w, p.y * h, 4 * dpr * p.life, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          });
+        }
+      }
+
+      function getSelectedBetAmount(idx) {
+        const val = Number(document.getElementById('betAmountInput' + idx).value);
+        return Number.isFinite(val) && val > 0 ? Number(val.toFixed(2)) : 0;
+      }
+
+      function updateBetButtonUI(idx) {
+        const p = betPanels[idx];
+        const btn = document.getElementById('betActionBtn' + idx);
+        const label = document.getElementById('betActionLabel' + idx);
+        const sub = document.getElementById('betActionSub' + idx);
+        if (!btn || !p) return;
+        const selAmt = getSelectedBetAmount(idx);
+
+        btn.classList.remove('state-bet', 'state-cashout', 'state-locked', 'state-won', 'state-crashed');
+
+        if (p.betState === 'BET_PLACED') {
+          const livePayout = Number((p.activeBetAmount * currentMultiplier).toFixed(2));
+          btn.classList.add('state-cashout');
+          btn.disabled = false;
+          label.textContent = 'CASH OUT';
+          sub.textContent = currentRoundTime > BET_LOCK_SECONDS
+            ? fmtMoney(livePayout) + ' INR'
+            : fmtMoney(p.activeBetAmount) + ' INR';
+          return;
+        }
+
+        if (p.betState === 'WON') {
+          btn.classList.add('state-won');
+          btn.disabled = true;
+          label.textContent = 'WON!';
+          sub.textContent = '+' + fmtMoney(p.activeBetWonAmount) + ' INR';
+          return;
+        }
+
+        if (p.betState === 'CRASHED') {
+          btn.classList.add('state-crashed');
+          btn.disabled = true;
+          label.textContent = 'CRASHED!';
+          sub.textContent = '-' + fmtMoney(p.activeBetAmount) + ' INR';
+          return;
+        }
+
+        // IDLE state
+        if (roundState === 'OPEN' && currentRoundTime <= BET_LOCK_SECONDS) {
+          btn.classList.add('state-bet');
+          btn.disabled = false;
+          label.textContent = 'BET';
+          sub.textContent = fmtMoney(selAmt) + ' INR';
+        } else {
+          btn.classList.add('state-locked');
+          btn.disabled = true;
+          label.textContent = 'BET LOCKED';
+          sub.textContent = roundState === 'CRASHED' ? 'Next round starting...' : 'Wait for next round';
+        }
+      }
+
+      function updateAllBetButtonsUI() {
+        updateBetButtonUI(0);
+        updateBetButtonUI(1);
+      }
+
+      function handleBetActionClick(idx) {
+        const user = getCurrentUser();
+        const p = betPanels[idx];
+        if (!user || !p) return;
+
+        // Place Bet within first 2.0 seconds
+        if (p.betState === 'IDLE') {
+          if (roundState !== 'OPEN' || currentRoundTime > BET_LOCK_SECONDS) {
+            toast('Betting is locked after 2.0 seconds!', 'warning');
+            updateBetButtonUI(idx);
+            return;
+          }
+          const amt = getSelectedBetAmount(idx);
+          if (amt <= 0) {
+            toast('Enter a valid bet amount.', 'warning');
+            return;
+          }
+          if (amt > user.balance) {
+            toast('Insufficient balance! Add money in Aviator Wallet.', 'error');
+            return;
+          }
+
+          // Deduct immediately from Wallet balance
+          updateUserRecord(user.mobile, (u) => {
+            u.balance = Number((u.balance - amt).toFixed(2));
+          });
+
+          p.activeBetAmount = amt;
+          p.betState = 'BET_PLACED';
+          const betId = uid('bet');
+          p.betId = betId;
+
+          const bets = getBets();
+          bets.unshift({
+            id: betId,
+            userMobile: user.mobile,
+            panel: idx + 1,
+            amount: amt,
+            multiplier: 1.00,
+            payout: 0,
+            status: 'ACTIVE',
+            createdAt: new Date().toISOString()
+          });
+          saveBets(bets.slice(0, 120));
+
+          toast('Panel ' + (idx + 1) + ' bet placed: ₹ ' + fmtMoney(amt), 'success');
+          refreshUserBalances();
+          updateBetButtonUI(idx);
+          return;
+        }
+
+        // Cash Out while Orange & before Crash
+        if (p.betState === 'BET_PLACED' && roundState !== 'CRASHED') {
+          const mult = Math.max(1.00, currentMultiplier);
+          const payout = Number((p.activeBetAmount * mult).toFixed(2));
+
+          updateUserRecord(user.mobile, (u) => {
+            u.balance = Number((u.balance + payout).toFixed(2));
+          });
+
+          p.betState = 'WON';
+          p.activeBetWonAmount = payout;
+
+          if (p.betId) {
+            const bets = getBets();
+            const b = bets.find(x => x.id === p.betId);
+            if (b) {
+              b.status = 'WON';
+              b.multiplier = mult;
+              b.payout = payout;
+              saveBets(bets);
+            }
+          }
+
+          toast('Panel ' + (idx + 1) + ' WON! +₹ ' + fmtMoney(payout) + ' at ' + mult.toFixed(2) + 'x', 'success');
+          refreshUserBalances();
+          renderUserBets('gameMyBetsList', 12);
+          updateBetButtonUI(idx);
+        }
+      }
+
+      /* ================= ADMIN PIN GATE ================= */
+      function showAdminPinScreen() {
+        pinBuffer = '';
+        updatePinDots();
+        document.getElementById('pinError').classList.add('hidden');
+        document.getElementById('adminPinScreen').classList.remove('hidden');
+      }
+
+      function updatePinDots() {
+        const dots = document.querySelectorAll('#pinDots .pin-dot');
+        dots.forEach((d, idx) => d.classList.toggle('filled', idx < pinBuffer.length));
+      }
+
+      function attemptAdminUnlock() {
+        if (pinBuffer === ADMIN_PIN) {
+          sessionStorage.setItem('dream_admin_unlocked', '1');
+          document.getElementById('adminPinScreen').classList.add('hidden');
+          toast('Admin Dashboard unlocked', 'success');
+          showAdminDashboard();
+        } else {
+          document.getElementById('pinError').classList.remove('hidden');
+          const card = document.getElementById('adminPinCard');
+          card.classList.remove('shake');
+          void card.offsetWidth;
+          card.classList.add('shake');
+          pinBuffer = '';
+          updatePinDots();
+        }
+      }
+
+      /* ================= ADMIN DASHBOARD ================= */
+      function showAdminDashboard() {
+        document.getElementById('adminDashboard').classList.remove('hidden');
+        switchAdminTab(activeAdminTab || 'bonus');
+        refreshAdminAll();
+      }
+
+      function switchAdminTab(tab) {
+        activeAdminTab = tab;
+        const map = {
+          bonus: 'adminSecBonus',
+          video: 'adminSecVideo',
+          upi: 'adminSecUpi',
+          payments: 'adminSecPayments',
+          users: 'adminSecUsers'
+        };
+        Object.keys(map).forEach(k => {
+          document.getElementById(map[k]).classList.toggle('hidden', k !== tab);
+        });
+        document.querySelectorAll('[data-admin-tab]').forEach(btn => {
+          btn.classList.toggle('active', btn.getAttribute('data-admin-tab') === tab);
+        });
+        refreshAdminAll();
+      }
+
+      function refreshAdminAll() {
+        const users = getUsers();
+        const deps = getDeposits();
+        const wds = getWithdrawals();
+
+        const totalBal = users.reduce((sum, u) => sum + (Number(u.balance) || 0), 0);
+        document.getElementById('kpiUsers').textContent = String(users.length);
+        document.getElementById('kpiTotalBal').textContent = '₹ ' + fmtMoney(totalBal);
+        document.getElementById('kpiPendingDep').textContent = String(deps.filter(d => d.status === 'PENDING').length);
+        document.getElementById('kpiPendingWd').textContent = String(wds.filter(w => w.status === 'PENDING').length);
+
+        renderAdminBonusSection(users);
+        renderAdminVideoSection();
+        renderAdminUpiSection();
+        renderAdminPaymentsSection(deps, wds);
+        renderAdminUsersTable(users);
+      }
+
+      function renderAdminBonusSection(users) {
+        const sel = document.getElementById('bonusUserSelect');
+        const currentVal = sel.value;
+        sel.innerHTML = `<option value="">-- Select a user (${users.length}) --</option>` +
+          users.map(u => `<option value="${esc(u.mobile)}">${esc(u.name)} — ${esc(u.mobile)} (₹ ${fmtMoney(u.balance)})</option>`).join('');
+        if (currentVal && users.some(u => u.mobile === currentVal)) sel.value = currentVal;
+
+        const allBonuses = [];
+        users.forEach(u => {
+          (u.bonusHistory || []).forEach(b => {
+            allBonuses.push({ userName: u.name, userMobile: u.mobile, ...b });
+          });
+        });
+        allBonuses.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+        const logEl = document.getElementById('adminBonusLog');
+        if (allBonuses.length === 0) {
+          logEl.innerHTML = `<div class="empty-state">No bonuses sent yet.</div>`;
+        } else {
+          logEl.innerHTML = allBonuses.slice(0, 15).map(b => `
+            <div class="list-row">
+              <div>
+                <div style="font-weight:600;">${esc(b.userName)} <span class="tabular" style="color:var(--text-muted);font-size:12px;">(${esc(b.userMobile)})</span></div>
+                <div style="font-size:12px;color:var(--text-secondary);">${esc(b.note || 'Bonus')} · ${esc(fmtDate(b.date))}</div>
+              </div>
+              <span class="tabular status-approved" style="font-weight:700;">+₹ ${fmtMoney(b.amount)}</span>
+            </div>
+          `).join('');
+        }
+      }
+
+      function findTargetUserForBonus() {
+        const selMob = document.getElementById('bonusUserSelect').value.trim();
+        const query = document.getElementById('bonusUserSearch').value.trim().toLowerCase();
+        const users = getUsers();
+        if (query) {
+          const exactMob = users.find(u => u.mobile === query.replace(/\D/g, ''));
+          if (exactMob) return exactMob;
+          const exactName = users.find(u => u.name.toLowerCase() === query);
+          if (exactName) return exactName;
+          return users.find(u => u.name.toLowerCase().includes(query) || u.mobile.includes(query)) || null;
+        }
+        if (selMob) return users.find(u => u.mobile === selMob) || null;
+        return null;
+      }
+
+      function handleAdminBonusSubmit(e) {
+        e.preventDefault();
+        const errEl = document.getElementById('bonusErrorMsg');
+        const resEl = document.getElementById('bonusResultMsg');
+        errEl.classList.add('hidden');
+        resEl.classList.add('hidden');
+
+        const target = findTargetUserForBonus();
+        const amt = Number(document.getElementById('bonusAmountInput').value);
+        const note = document.getElementById('bonusNoteInput').value.trim() || 'Special Admin Bonus';
+
+        if (!target) {
+          errEl.textContent = 'No matching user found. Select from dropdown or enter valid Name / Mobile.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        if (!Number.isFinite(amt) || amt <= 0) {
+          errEl.textContent = 'Please enter a valid bonus amount greater than 0.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        const updated = updateUserRecord(target.mobile, (u) => {
+          u.balance = Number((u.balance + amt).toFixed(2));
+          if (!Array.isArray(u.bonusHistory)) u.bonusHistory = [];
+          u.bonusHistory.unshift({
+            id: uid('bon'),
+            amount: Number(amt.toFixed(2)),
+            note: note,
+            type: 'ADMIN_BONUS',
+            date: new Date().toISOString()
+          });
+        });
+
+        resEl.textContent = `Added +₹ ${fmtMoney(amt)} to ${updated.name} (${updated.mobile}). New Balance: ₹ ${fmtMoney(updated.balance)}`;
+        resEl.classList.remove('hidden');
+        document.getElementById('bonusAmountInput').value = '';
+        toast('Bonus points sent successfully!', 'success');
+        refreshAdminAll();
+      }
+
+      async function renderAdminVideoSection() {
+        const list = getVideos();
+        const activeId = localStorage.getItem(KEYS.activeVideoId);
+        const playlistEl = document.getElementById('adminPlaylist');
+
+        if (list.length === 0) {
+          playlistEl.innerHTML = `<div class="empty-state">No saved videos yet.</div>`;
+        } else {
+          playlistEl.innerHTML = list.map(v => {
+            const isAct = v.id === activeId;
+            return `
+              <div class="playlist-item ${isAct ? 'active' : ''}">
+                <div style="min-width:0;flex:1;">
+                  <div style="font-weight:700;" class="truncate">${esc(v.title || 'Untitled Video')} ${isAct ? '<span style="color:#4ADE80;font-size:11.5px;margin-left:6px;">● LIVE</span>' : ''}</div>
+                  <div style="font-size:12px;color:var(--text-secondary);" class="tabular">${v.isLocal ? 'Local File' : 'MP4 URL'} · Crash at ${Number(v.crashTime).toFixed(1)}s (${calcMultiplier(Number(v.crashTime)).toFixed(2)}x)</div>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  ${isAct ? '' : `<button type="button" class="btn-sm btn-green" data-vid-activate="${esc(v.id)}">Set Live</button>`}
+                  <button type="button" class="btn-sm btn-red" data-vid-delete="${esc(v.id)}">Delete</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        const activeVid = getActiveVideoObj();
+        const previewEl = document.getElementById('adminPreviewVideo');
+        if (activeVid.isLocal && activeVid.localKey) {
+          try {
+            const blob = await getVideoBlob(activeVid.localKey);
+            if (blob) {
+              previewEl.src = URL.createObjectURL(blob);
+            }
+          } catch (e) {}
+        } else if (activeVid.url) {
+          if (previewEl.getAttribute('data-loaded-url') !== activeVid.url) {
+            previewEl.src = activeVid.url;
+            previewEl.setAttribute('data-loaded-url', activeVid.url);
+          }
+        }
+      }
+
+      async function handleAdminVideoSubmit(e) {
+        e.preventDefault();
+        const title = document.getElementById('adminVideoTitle').value.trim();
+        const url = document.getElementById('adminVideoUrl').value.trim();
+        const fileInput = document.getElementById('adminVideoFile');
+        const file = fileInput.files && fileInput.files[0];
+        const crashTime = Number(document.getElementById('adminCrashTime').value);
+
+        if (!Number.isFinite(crashTime) || crashTime <= BET_LOCK_SECONDS) {
+          toast('Crash time must be greater than 2.0 seconds!', 'error');
+          return;
+        }
+        if (!url && !file) {
+          toast('Provide an MP4 URL or select a local video file.', 'warning');
+          return;
+        }
+
+        const newId = uid('vid');
+        let item = {
+          id: newId,
+          title: title || (file ? file.name : 'Custom MP4 Clip'),
+          url: url,
+          isLocal: false,
+          localKey: '',
+          crashTime: Number(crashTime.toFixed(1)),
+          createdAt: new Date().toISOString()
+        };
+
+        if (file) {
+          const localKey = 'blob_' + newId;
+          try {
+            await saveVideoBlob(localKey, file);
+            item.isLocal = true;
+            item.localKey = localKey;
+            item.url = '';
+          } catch (err) {
+            toast('Could not store video locally in IndexedDB. Try a smaller file or direct MP4 URL.', 'error');
+            return;
+          }
+        }
+
+        const list = getVideos();
+        list.unshift(item);
+        saveVideos(list);
+        localStorage.setItem(KEYS.activeVideoId, newId);
+
+        document.getElementById('adminVideoTitle').value = '';
+        document.getElementById('adminVideoUrl').value = '';
+        fileInput.value = '';
+        toast('Video published & synced live (' + item.crashTime.toFixed(1) + 's crash)!', 'success');
+        refreshAdminAll();
+      }
+
+      function renderAdminUpiSection() {
+        const s = getSettings();
+        document.getElementById('adminUpiId').value = s.upiId || 'aviator@upi';
+        document.getElementById('adminQrUrl').value = s.qrIsDataUrl ? '' : (s.qrCodeUrl || '');
+        document.getElementById('adminQrPreviewUpi').textContent = s.upiId || 'aviator@upi';
+        renderQrInto(document.getElementById('adminQrPreview'), s);
+      }
+
+      function handleAdminUpiSubmit(e) {
+        e.preventDefault();
+        const upiId = document.getElementById('adminUpiId').value.trim();
+        const qrUrl = document.getElementById('adminQrUrl').value.trim();
+        const fileInput = document.getElementById('adminQrFile');
+        const file = fileInput.files && fileInput.files[0];
+
+        if (!upiId) {
+          toast('Please enter a valid UPI ID.', 'warning');
+          return;
+        }
+
+        if (file) {
+          const reader = new FileReader();
+          reader.onload = function (ev) {
+            saveSettings({ upiId: upiId, qrCodeUrl: ev.target.result, qrIsDataUrl: true });
+            fileInput.value = '';
+            toast('UPI ID & uploaded QR Code saved!', 'success');
+            renderAdminUpiSection();
+          };
+          reader.readAsDataURL(file);
+        } else {
+          const prev = getSettings();
+          const nextQr = qrUrl ? qrUrl : (prev.qrIsDataUrl ? prev.qrCodeUrl : '');
+          saveSettings({ upiId: upiId, qrCodeUrl: nextQr, qrIsDataUrl: !qrUrl && prev.qrIsDataUrl });
+          toast('UPI payment settings saved!', 'success');
+          renderAdminUpiSection();
+        }
+      }
+
+      function renderAdminPaymentsSection(deposits, withdrawals) {
+        const depEl = document.getElementById('adminDepositsList');
+        const filteredDeps = showAllDeposits ? deposits : deposits.filter(d => d.status === 'PENDING');
+        document.getElementById('toggleDepFilterBtn').textContent = showAllDeposits ? 'Pending Only' : 'Show All';
+
+        if (filteredDeps.length === 0) {
+          depEl.innerHTML = `<div class="empty-state">${showAllDeposits ? 'No deposit records yet.' : 'No pending UTR deposits.'}</div>`;
+        } else {
+          depEl.innerHTML = filteredDeps.map(d => {
+            const cls = d.status === 'APPROVED' ? 'status-approved' : d.status === 'REJECTED' ? 'status-rejected' : 'status-pending';
+            return `
+              <div class="req-item">
+                <div class="req-item-top">
+                  <div>
+                    <div style="font-weight:700;">${esc(d.userName)} <span class="tabular" style="color:var(--text-secondary);font-weight:500;">(${esc(d.userMobile)})</span></div>
+                    <div style="font-size:12px;color:var(--text-muted);" class="tabular">UTR: <strong style="color:var(--text-primary);">${esc(d.utr)}</strong> · ${esc(fmtDate(d.createdAt))}</div>
+                  </div>
+                  <div style="text-align:right;">
+                    <div class="tabular" style="font-size:16px;font-weight:800;color:var(--yellow);">₹ ${fmtMoney(d.amount)}</div>
+                    <div class="status-text ${cls}">${esc(d.status)}</div>
+                  </div>
+                </div>
+                ${d.status === 'PENDING' ? `
+                  <div class="req-actions">
+                    <button type="button" class="btn-sm btn-green" data-dep-approve="${esc(d.id)}">Approve (Add Points + 20% Ref Bonus)</button>
+                    <button type="button" class="btn-sm btn-red" data-dep-reject="${esc(d.id)}">Reject</button>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('');
+        }
+
+        const wdEl = document.getElementById('adminWithdrawalsList');
+        const filteredWds = showAllWithdrawals ? withdrawals : withdrawals.filter(w => w.status === 'PENDING');
+        document.getElementById('toggleWdFilterBtn').textContent = showAllWithdrawals ? 'Pending Only' : 'Show All';
+
+        if (filteredWds.length === 0) {
+          wdEl.innerHTML = `<div class="empty-state">${showAllWithdrawals ? 'No withdrawal records yet.' : 'No pending withdrawals.'}</div>`;
+        } else {
+          wdEl.innerHTML = filteredWds.map(w => {
+            const cls = w.status === 'PAID' ? 'status-paid' : w.status === 'REJECTED' ? 'status-rejected' : 'status-pending';
+            return `
+              <div class="req-item">
+                <div class="req-item-top">
+                  <div style="min-width:0;">
+                    <div style="font-weight:700;">${esc(w.userName)} <span class="tabular" style="color:var(--text-secondary);font-weight:500;">(${esc(w.userMobile)})</span></div>
+                    <div style="font-size:12px;color:var(--text-secondary);word-break:break-word;margin-top:2px;">Payout: <strong style="color:var(--text-primary);">${esc(w.payoutDetails)}</strong></div>
+                    <div style="font-size:11.5px;color:var(--text-muted);">${esc(fmtDate(w.createdAt))} · Already deducted</div>
+                  </div>
+                  <div style="text-align:right;flex-shrink:0;">
+                    <div class="tabular" style="font-size:16px;font-weight:800;color:#60A5FA;">₹ ${fmtMoney(w.amount)}</div>
+                    <div class="status-text ${cls}">${esc(w.status)}</div>
+                  </div>
+                </div>
+                ${w.status === 'PENDING' ? `
+                  <div class="req-actions">
+                    <button type="button" class="btn-sm btn-green" data-wd-paid="${esc(w.id)}">Mark Paid</button>
+                    <button type="button" class="btn-sm btn-red" data-wd-refund="${esc(w.id)}">Reject &amp; Refund Points</button>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      function approveDeposit(depId) {
+        const deps = getDeposits();
+        const dep = deps.find(d => d.id === depId);
+        if (!dep || dep.status !== 'PENDING') return;
+
+        const users = getUsers();
+        const userIdx = users.findIndex(u => u.mobile === dep.userMobile);
+        if (userIdx === -1) {
+          toast('User account not found.', 'error');
+          return;
+        }
+
+        const user = users[userIdx];
+        const amt = Number(dep.amount);
+        user.balance = Number((user.balance + amt).toFixed(2));
+
+        let refBonusSummary = '';
+        if (!user.firstDepositDone) {
+          user.firstDepositDone = true;
+          const refCode = (user.referredBy || '').trim().toUpperCase();
+          if (refCode) {
+            const refIdx = users.findIndex(u => u.myReferralCode.toUpperCase() === refCode && u.mobile !== user.mobile);
+            if (refIdx !== -1) {
+              const bonusAmt = Number((amt * 0.20).toFixed(2));
+              // +20% to new user
+              user.balance = Number((user.balance + bonusAmt).toFixed(2));
+              if (!Array.isArray(user.bonusHistory)) user.bonusHistory = [];
+              user.bonusHistory.unshift({
+                id: uid('bon'),
+                amount: bonusAmt,
+                note: '20% First Deposit Referral Bonus',
+                type: 'REF_NEW_USER',
+                date: new Date().toISOString()
+              });
+
+              // +20% to referrer
+              const referrer = users[refIdx];
+              referrer.balance = Number((referrer.balance + bonusAmt).toFixed(2));
+              referrer.referralEarnings = Number(((Number(referrer.referralEarnings) || 0) + bonusAmt).toFixed(2));
+              if (!Array.isArray(referrer.bonusHistory)) referrer.bonusHistory = [];
+              referrer.bonusHistory.unshift({
+                id: uid('bon'),
+                amount: bonusAmt,
+                note: '20% Referral Bonus from ' + user.name,
+                type: 'REF_EARNED',
+                date: new Date().toISOString()
+              });
+
+              dep.bonusCredited = true;
+              refBonusSummary = ` (+₹ ${fmtMoney(bonusAmt)} to both ${user.name} & ${referrer.name}!)`;
+            }
+          }
+        }
+
+        dep.status = 'APPROVED';
+        dep.processedAt = new Date().toISOString();
+        saveUsers(users);
+        saveDeposits(deps);
+        toast('Deposit approved: ₹ ' + fmtMoney(amt) + refBonusSummary, 'success');
+        refreshAdminAll();
+      }
+
+      function rejectDeposit(depId) {
+        const deps = getDeposits();
+        const dep = deps.find(d => d.id === depId);
+        if (!dep || dep.status !== 'PENDING') return;
+        dep.status = 'REJECTED';
+        dep.processedAt = new Date().toISOString();
+        saveDeposits(deps);
+        toast('Deposit request rejected.', 'warning');
+        refreshAdminAll();
+      }
+
+      function markWithdrawalPaid(wdId) {
+        const wds = getWithdrawals();
+        const wd = wds.find(w => w.id === wdId);
+        if (!wd || wd.status !== 'PENDING') return;
+        wd.status = 'PAID';
+        wd.processedAt = new Date().toISOString();
+        saveWithdrawals(wds);
+        toast('Withdrawal marked as PAID.', 'success');
+        refreshAdminAll();
+      }
+
+      function rejectAndRefundWithdrawal(wdId) {
+        const wds = getWithdrawals();
+        const wd = wds.find(w => w.id === wdId);
+        if (!wd || wd.status !== 'PENDING') return;
+
+        const refunded = updateUserRecord(wd.userMobile, (u) => {
+          u.balance = Number((u.balance + Number(wd.amount)).toFixed(2));
+          if (!Array.isArray(u.bonusHistory)) u.bonusHistory = [];
+          u.bonusHistory.unshift({
+            id: uid('refd'),
+            amount: Number(wd.amount),
+            note: 'Withdrawal Rejected — Points Refunded',
+            type: 'REFUND',
+            date: new Date().toISOString()
+          });
+        });
+
+        wd.status = 'REJECTED';
+        wd.processedAt = new Date().toISOString();
+        saveWithdrawals(wds);
+        toast('Rejected & refunded ₹ ' + fmtMoney(wd.amount) + (refunded ? ' to ' + refunded.name : ''), 'success');
+        refreshAdminAll();
+      }
+
+      function renderAdminUsersTable(users) {
+        const q = document.getElementById('adminUsersSearch').value.trim().toLowerCase();
+        const list = q
+          ? users.filter(u =>
+              u.name.toLowerCase().includes(q) ||
+              u.mobile.includes(q) ||
+              (u.myReferralCode || '').toLowerCase().includes(q)
+            )
+          : users;
+
+        const tbody = document.getElementById('adminUsersTableBody');
+        if (list.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:24px;">No registered users found.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = list.map(u => `
+          <tr>
+            <td style="font-weight:600;">${esc(u.name)}</td>
+            <td class="tabular">${esc(u.mobile)}</td>
+            <td class="tabular" style="color:var(--text-secondary);">${esc(u.password)}</td>
+            <td class="tabular" style="color:#4ADE80;font-weight:700;">₹ ${fmtMoney(u.balance)}</td>
+            <td class="tabular" style="color:var(--yellow);">${esc(u.myReferralCode)}</td>
+            <td class="tabular" style="color:var(--text-secondary);">${esc(u.referredBy || '—')}</td>
+            <td><button type="button" class="btn-sm btn-green" data-quick-bonus="${esc(u.mobile)}">+ Bonus</button></td>
+          </tr>
+        `).join('');
+      }
+
+      /* ================= BIND ALL EVENTS ================= */
+      function bindEvents() {
+        // Password visibility toggles
+        document.querySelectorAll('[data-toggle-pw]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const inp = document.getElementById(btn.getAttribute('data-toggle-pw'));
+            inp.type = inp.type === 'password' ? 'text' : 'password';
+          });
+        });
+
+        // Auth events
+        document.getElementById('authTabLogin').addEventListener('click', () => switchAuthTab('login'));
+        document.getElementById('authTabSignup').addEventListener('click', () => switchAuthTab('signup'));
+        document.getElementById('loginForm').addEventListener('submit', handleLoginSubmit);
+        document.getElementById('signupForm').addEventListener('submit', handleSignupSubmit);
+
+        // User Navigation
+        document.querySelectorAll('[data-nav]').forEach(btn => {
+          btn.addEventListener('click', () => switchUserTab(btn.getAttribute('data-nav')));
+        });
+        document.getElementById('walletBackBtn').addEventListener('click', () => switchUserTab('game'));
+        document.getElementById('topWalletBtn').addEventListener('click', () => {
+          switchUserTab('wallet');
+          setWalletSubTab('deposit');
+        });
+        document.getElementById('gameAddMoneyShortcut').addEventListener('click', () => {
+          switchUserTab('wallet');
+          setWalletSubTab('deposit');
+        });
+
+        // Menu Drawer (Zero Admin Links)
+        document.getElementById('menuDrawerOpenBtn').addEventListener('click', () => {
+          document.getElementById('menuDrawerBackdrop').classList.remove('hidden');
+        });
+        document.getElementById('menuDrawerCloseBtn').addEventListener('click', () => {
+          document.getElementById('menuDrawerBackdrop').classList.add('hidden');
+        });
+        document.getElementById('menuDrawerBackdrop').addEventListener('click', (e) => {
+          if (e.target.id === 'menuDrawerBackdrop') {
+            document.getElementById('menuDrawerBackdrop').classList.add('hidden');
+          }
+        });
+        document.querySelectorAll('[data-drawer-nav]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.getElementById('menuDrawerBackdrop').classList.add('hidden');
+            switchUserTab(btn.getAttribute('data-drawer-nav'));
+          });
+        });
+        document.getElementById('drawerLogoutBtn').addEventListener('click', () => {
+          document.getElementById('menuDrawerBackdrop').classList.add('hidden');
+          openConfirm('Log Out', 'Are you sure you want to log out of Aviator?', 'Logout', () => {
+            localStorage.removeItem(KEYS.currentUser);
+            stopGameEngine();
+            detectRoute();
+            toast('Logged out successfully.', 'info');
+          });
+        });
+
+        // Independent Bet | Auto Mode Toggles & Controls for Panel 1 & Panel 2
+        [0, 1].forEach(idx => {
+          document.getElementById('betModeBetBtn' + idx).addEventListener('click', () => {
+            betPanels[idx].controlMode = 'bet';
+            document.getElementById('betModeBetBtn' + idx).classList.add('active');
+            document.getElementById('betModeAutoBtn' + idx).classList.remove('active');
+            document.getElementById('betModeBetBtn' + idx).setAttribute('aria-selected', 'true');
+            document.getElementById('betModeAutoBtn' + idx).setAttribute('aria-selected', 'false');
+            document.getElementById('autoCashoutRow' + idx).classList.add('hidden');
+          });
+          document.getElementById('betModeAutoBtn' + idx).addEventListener('click', () => {
+            betPanels[idx].controlMode = 'auto';
+            document.getElementById('betModeAutoBtn' + idx).classList.add('active');
+            document.getElementById('betModeBetBtn' + idx).classList.remove('active');
+            document.getElementById('betModeAutoBtn' + idx).setAttribute('aria-selected', 'true');
+            document.getElementById('betModeBetBtn' + idx).setAttribute('aria-selected', 'false');
+            document.getElementById('autoCashoutRow' + idx).classList.remove('hidden');
+          });
+
+          document.getElementById('betMinusBtn' + idx).addEventListener('click', () => {
+            const inp = document.getElementById('betAmountInput' + idx);
+            const next = Math.max(10, (Number(inp.value) || 10) - 10);
+            inp.value = next.toFixed(2);
+            syncQuickChips(idx, next);
+            updateBetButtonUI(idx);
+          });
+          document.getElementById('betPlusBtn' + idx).addEventListener('click', () => {
+            const inp = document.getElementById('betAmountInput' + idx);
+            const next = (Number(inp.value) || 0) + 10;
+            inp.value = next.toFixed(2);
+            syncQuickChips(idx, next);
+            updateBetButtonUI(idx);
+          });
+          document.getElementById('betAmountInput' + idx).addEventListener('input', () => {
+            syncQuickChips(idx, Number(document.getElementById('betAmountInput' + idx).value));
+            updateBetButtonUI(idx);
+          });
+          document.querySelectorAll('#quickBetChips' + idx + ' [data-amt]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const amt = Number(btn.getAttribute('data-amt'));
+              document.getElementById('betAmountInput' + idx).value = amt.toFixed(2);
+              syncQuickChips(idx, amt);
+              updateBetButtonUI(idx);
+            });
+          });
+          document.getElementById('betActionBtn' + idx).addEventListener('click', () => handleBetActionClick(idx));
+        });
+
+        // Live Bets Tabs (All Bets | My Bets | Previous)
+        document.querySelectorAll('[data-bets-tab]').forEach(btn => {
+          btn.addEventListener('click', () => switchLiveBetsTab(btn.getAttribute('data-bets-tab')));
+        });
+
+        // Support Form
+        document.getElementById('supportForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const user = getCurrentUser();
+          if (!user) return;
+          const topic = document.getElementById('supportTopic').value;
+          const msg = document.getElementById('supportMsg').value.trim();
+          if (msg.length < 4) {
+            toast('Please enter a short description of your issue.', 'warning');
+            return;
+          }
+          const tickets = readJSON('dream_support_tickets', []);
+          tickets.unshift({
+            id: uid('tkt'),
+            userMobile: user.mobile,
+            userName: user.name,
+            topic: topic,
+            message: msg,
+            createdAt: new Date().toISOString()
+          });
+          writeJSON('dream_support_tickets', tickets.slice(0, 50));
+          document.getElementById('supportMsg').value = '';
+          toast('Support request submitted!', 'success');
+          renderSupportTickets();
+        });
+
+        document.getElementById('muteToggleBtn').addEventListener('click', () => {
+          const v = document.getElementById('gameVideo');
+          v.muted = !v.muted;
+          document.getElementById('muteIcon').innerHTML = v.muted
+            ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>'
+            : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>';
+        });
+
+        // Wallet events
+        document.getElementById('openDepositCardBtn').addEventListener('click', () => setWalletSubTab('deposit'));
+        document.getElementById('openWithdrawCardBtn').addEventListener('click', () => setWalletSubTab('withdraw'));
+        document.getElementById('copyUpiBtn').addEventListener('click', () => copyText(getSettings().upiId || 'aviator@upi', 'UPI ID'));
+        document.querySelectorAll('[data-dep]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.getElementById('depositAmount').value = btn.getAttribute('data-dep');
+          });
+        });
+        document.getElementById('depositForm').addEventListener('submit', handleDepositSubmit);
+        document.getElementById('withdrawMaxBtn').addEventListener('click', () => {
+          const u = getCurrentUser();
+          if (u) document.getElementById('withdrawAmount').value = u.balance;
+        });
+        document.getElementById('withdrawForm').addEventListener('submit', handleWithdrawSubmit);
+
+        // Refer events
+        document.getElementById('copyRefCodeBtn').addEventListener('click', () => {
+          const u = getCurrentUser();
+          if (u) copyText(u.myReferralCode, 'Referral code');
+        });
+        document.getElementById('copyRefLinkBtn').addEventListener('click', () => {
+          copyText(document.getElementById('myRefLinkInput').value, 'Referral link');
+        });
+        document.getElementById('shareRefLinkBtn').addEventListener('click', () => {
+          const link = document.getElementById('myRefLinkInput').value;
+          const u = getCurrentUser();
+          if (navigator.share) {
+            navigator.share({
+              title: 'Join Aviator',
+              text: 'Sign up with my code ' + (u ? u.myReferralCode : '') + ' and get +20% bonus points on your 1st deposit!',
+              url: link
+            }).catch(() => copyText(link, 'Referral link'));
+          } else {
+            copyText(link, 'Referral link');
+          }
+        });
+
+        // Profile Logout
+        document.getElementById('logoutBtn').addEventListener('click', () => {
+          openConfirm('Log Out', 'Are you sure you want to log out of Aviator?', 'Logout', () => {
+            localStorage.removeItem(KEYS.currentUser);
+            stopGameEngine();
+            detectRoute();
+            toast('Logged out successfully.', 'info');
+          });
+        });
+
+        // Admin PIN pad
+        document.querySelectorAll('[data-pin]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const val = btn.getAttribute('data-pin');
+            document.getElementById('pinError').classList.add('hidden');
+            if (val === 'clear') pinBuffer = '';
+            else if (val === 'back') pinBuffer = pinBuffer.slice(0, -1);
+            else if (pinBuffer.length < 4) pinBuffer += val;
+            updatePinDots();
+            if (pinBuffer.length === 4) setTimeout(attemptAdminUnlock, 90);
+          });
+        });
+        document.getElementById('pinUnlockBtn').addEventListener('click', attemptAdminUnlock);
+
+        // Keyboard support for Admin PIN
+        document.addEventListener('keydown', (e) => {
+          if (document.getElementById('adminPinScreen').classList.contains('hidden')) return;
+          if (/^\d$/.test(e.key) && pinBuffer.length < 4) {
+            pinBuffer += e.key;
+            updatePinDots();
+            if (pinBuffer.length === 4) setTimeout(attemptAdminUnlock, 90);
+          } else if (e.key === 'Backspace') {
+            pinBuffer = pinBuffer.slice(0, -1);
+            updatePinDots();
+          } else if (e.key === 'Enter') {
+            attemptAdminUnlock();
+          }
+        });
+
+        // Admin Header controls
+        document.getElementById('adminSwitchUserBtn').addEventListener('click', () => {
+          const url = new URL(window.location.href);
+          url.searchParams.delete('admin');
+          window.location.href = url.toString();
+        });
+        document.getElementById('adminLockBtn').addEventListener('click', () => {
+          sessionStorage.removeItem('dream_admin_unlocked');
+          detectRoute();
+        });
+
+        // Admin Tabs
+        document.querySelectorAll('[data-admin-tab]').forEach(btn => {
+          btn.addEventListener('click', () => switchAdminTab(btn.getAttribute('data-admin-tab')));
+        });
+
+        // Admin Bonus Sender
+        document.getElementById('bonusUserSelect').addEventListener('change', () => {
+          const mob = document.getElementById('bonusUserSelect').value;
+          const u = getUsers().find(x => x.mobile === mob);
+          document.getElementById('bonusUserSearch').value = '';
+          document.getElementById('bonusMatchedPreview').textContent = u ? `Selected: ${u.name} (${u.mobile}) · Balance ₹ ${fmtMoney(u.balance)}` : '';
+        });
+        document.getElementById('bonusUserSearch').addEventListener('input', () => {
+          const target = findTargetUserForBonus();
+          document.getElementById('bonusMatchedPreview').textContent = target
+            ? `Match: ${target.name} (${target.mobile}) · Balance ₹ ${fmtMoney(target.balance)}`
+            : 'No user matched yet.';
+        });
+        document.querySelectorAll('[data-bonus]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.getElementById('bonusAmountInput').value = btn.getAttribute('data-bonus');
+          });
+        });
+        document.getElementById('adminBonusForm').addEventListener('submit', handleAdminBonusSubmit);
+
+        // Admin Video Manager
+        document.getElementById('adminCrashTime').addEventListener('input', () => {
+          const t = Number(document.getElementById('adminCrashTime').value) || 2.5;
+          document.getElementById('adminPredictedMult').textContent = calcMultiplier(t).toFixed(2) + 'x';
+        });
+        document.getElementById('adminVideoForm').addEventListener('submit', handleAdminVideoSubmit);
+        document.getElementById('emergencyCrashBtn').addEventListener('click', () => {
+          const nonce = String(Date.now());
+          localStorage.setItem(KEYS.emergencyCrash, nonce);
+          lastHandledCrashNonce = nonce;
+          toast('Emergency Crash signal broadcast live!', 'error');
+        });
+        document.getElementById('adminPlaylist').addEventListener('click', async (e) => {
+          const actBtn = e.target.closest('[data-vid-activate]');
+          if (actBtn) {
+            const vidId = actBtn.getAttribute('data-vid-activate');
+            localStorage.setItem(KEYS.activeVideoId, vidId);
+            toast('Video switched live!', 'success');
+            refreshAdminAll();
+            return;
+          }
+          const delBtn = e.target.closest('[data-vid-delete]');
+          if (delBtn) {
+            const vidId = delBtn.getAttribute('data-vid-delete');
+            const list = getVideos();
+            if (list.length <= 1) {
+              toast('Keep at least one video in the playlist.', 'warning');
+              return;
+            }
+            const target = list.find(v => v.id === vidId);
+            const next = list.filter(v => v.id !== vidId);
+            if (target && target.isLocal && target.localKey) await deleteVideoBlob(target.localKey);
+            saveVideos(next);
+            if (localStorage.getItem(KEYS.activeVideoId) === vidId) {
+              localStorage.setItem(KEYS.activeVideoId, next[0].id);
+            }
+            toast('Video removed from playlist.', 'info');
+            refreshAdminAll();
+          }
+        });
+
+        // Admin UPI settings
+        document.getElementById('adminUpiForm').addEventListener('submit', handleAdminUpiSubmit);
+        document.getElementById('clearCustomQrBtn').addEventListener('click', () => {
+          const s = getSettings();
+          saveSettings({ upiId: s.upiId || 'aviator@upi', qrCodeUrl: '', qrIsDataUrl: false });
+          document.getElementById('adminQrUrl').value = '';
+          document.getElementById('adminQrFile').value = '';
+          toast('Reset to default vector QR code.', 'info');
+          renderAdminUpiSection();
+        });
+
+        // Admin Payments Actions
+        document.getElementById('toggleDepFilterBtn').addEventListener('click', () => {
+          showAllDeposits = !showAllDeposits;
+          refreshAdminAll();
+        });
+        document.getElementById('toggleWdFilterBtn').addEventListener('click', () => {
+          showAllWithdrawals = !showAllWithdrawals;
+          refreshAdminAll();
+        });
+        document.getElementById('adminDepositsList').addEventListener('click', (e) => {
+          const appBtn = e.target.closest('[data-dep-approve]');
+          if (appBtn) return approveDeposit(appBtn.getAttribute('data-dep-approve'));
+          const rejBtn = e.target.closest('[data-dep-reject]');
+          if (rejBtn) return rejectDeposit(rejBtn.getAttribute('data-dep-reject'));
+        });
+        document.getElementById('adminWithdrawalsList').addEventListener('click', (e) => {
+          const paidBtn = e.target.closest('[data-wd-paid]');
+          if (paidBtn) return markWithdrawalPaid(paidBtn.getAttribute('data-wd-paid'));
+          const refBtn = e.target.closest('[data-wd-refund]');
+          if (refBtn) return rejectAndRefundWithdrawal(refBtn.getAttribute('data-wd-refund'));
+        });
+
+        // Admin Users Table
+        document.getElementById('adminUsersSearch').addEventListener('input', () => renderAdminUsersTable(getUsers()));
+        document.getElementById('adminUsersTableBody').addEventListener('click', (e) => {
+          const qBtn = e.target.closest('[data-quick-bonus]');
+          if (!qBtn) return;
+          const mob = qBtn.getAttribute('data-quick-bonus');
+          switchAdminTab('bonus');
+          document.getElementById('bonusUserSelect').value = mob;
+          const u = getUsers().find(x => x.mobile === mob);
+          document.getElementById('bonusUserSearch').value = '';
+          document.getElementById('bonusMatchedPreview').textContent = u ? `Selected: ${u.name} (${u.mobile}) · Balance ₹ ${fmtMoney(u.balance)}` : '';
+          document.getElementById('bonusAmountInput').focus();
+        });
+
+        // Confirm Modal
+        document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirm);
+        document.getElementById('confirmOkBtn').addEventListener('click', () => {
+          const fn = confirmCallback;
+          closeConfirm();
+          if (fn) fn();
+        });
+
+        // Real-time Cross-Tab Sync (Admin Tab <-> User Tab)
+        window.addEventListener('storage', (e) => {
+          if (isAdminRoute && sessionStorage.getItem('dream_admin_unlocked') === '1') {
+            refreshAdminAll();
+            return;
+          }
+          if (!getCurrentUser()) return;
+          if (e.key === KEYS.emergencyCrash && e.newValue && e.newValue !== lastHandledCrashNonce) {
+            lastHandledCrashNonce = e.newValue;
+            triggerCrash(true);
+            return;
+          }
+          if (e.key === KEYS.activeVideoId || e.key === KEYS.videos) {
+            loadActiveVideoSource();
+          }
+          refreshAllUserUI();
+        });
+      }
+
+      function syncQuickChips(idx, amt) {
+        document.querySelectorAll('#quickBetChips' + idx + ' [data-amt]').forEach(btn => {
+          btn.classList.toggle('active', Number(btn.getAttribute('data-amt')) === amt);
+        });
+      }
+
+      /* ================= BOOT ================= */
+      initDatabase();
+      setupVideoListeners();
+      bindEvents();
+      detectRoute();
+    })();
+  </script>
+</body>
+</html>

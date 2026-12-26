@@ -1,0 +1,6 @@
+{
+  "name": "Dream Aviator",
+  "description": "Mobile-first video-sync crash game with standalone localStorage database, Dream Wallet, UPI deposits, instant withdrawals, referral bonuses, and secret Admin dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
