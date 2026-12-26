@@ -2448,9 +2448,13 @@
       <div class="admin-header-inner">
         <div>
           <div class="font-display" style="font-size:19px;font-weight:800;">Aviator <span style="color:var(--yellow);">Admin</span></div>
-          <div style="font-size:12px;color:var(--text-secondary);">Live localStorage control panel</div>
+          <div style="font-size:12px;color:var(--text-secondary);">Live cloud database control panel</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span id="adminApiSyncBadge" style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font-size:11.5px;font-weight:700;background:rgba(255,214,0,0.14);color:#FFD600;border:1px solid rgba(255,214,0,0.35);white-space:nowrap;">
+            <span id="adminApiSyncDot" style="width:7px;height:7px;border-radius:50%;background:#FFD600;display:inline-block;"></span>
+            <span id="adminApiSyncText">Syncing...</span>
+          </span>
           <button type="button" id="adminSwitchUserBtn" class="btn-sm btn-dark">Switch to User View</button>
           <button type="button" id="adminLockBtn" class="btn-sm btn-red">Lock</button>
         </div>
@@ -2705,11 +2709,23 @@
         emergencyCrash: 'dream_emergency_crash'
       };
 
+      const API_URL = "https://script.google.com/macros/s/AKfycbyhyk7YdPcKqGcvvpyFeZ3CYD1d9lPHNE8NzfMK-ONcZijt3ebzzNBOkfExD8YGyQQf/exec";
+      const APP_VERSION = "aviator_v1";
+      const SYNC_POLL_MS = 3000;
+
       const ADMIN_PIN = '1234';
       const BET_LOCK_SECONDS = 4.0;
       const CRASH_HOLD_MS = 2800;
       const DEFAULT_VIDEO_URL = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4';
       const DEFAULT_HISTORY = [3.49, 9.19, 82.69, 1.10, 9.45, 1.87, 5.62, 1.28, 14.30, 2.41];
+
+      // Cloud Sync Runtime State
+      let isHydratingFromApi = false;
+      let apiFetchInFlight = false;
+      let apiPushInFlight = false;
+      let apiPushQueued = false;
+      let lastLocalPushAt = 0;
+      let syncPollTimer = null;
 
       /* ================= STATE ================= */
       let isAdminRoute = false;
@@ -2941,19 +2957,272 @@
       }
 
       function getUsers() { return readJSON(KEYS.users, []); }
-      function saveUsers(users) { writeJSON(KEYS.users, users); }
+      function saveUsers(users) { writeJSON(KEYS.users, users); if (!isHydratingFromApi) pushDatabaseToAPI('users'); }
       function getDeposits() { return readJSON(KEYS.deposits, []); }
-      function saveDeposits(list) { writeJSON(KEYS.deposits, list); }
+      function saveDeposits(list) { writeJSON(KEYS.deposits, list); if (!isHydratingFromApi) pushDatabaseToAPI('deposits'); }
       function getWithdrawals() { return readJSON(KEYS.withdrawals, []); }
-      function saveWithdrawals(list) { writeJSON(KEYS.withdrawals, list); }
+      function saveWithdrawals(list) { writeJSON(KEYS.withdrawals, list); if (!isHydratingFromApi) pushDatabaseToAPI('withdrawals'); }
       function getBets() { return readJSON(KEYS.bets, []); }
-      function saveBets(list) { writeJSON(KEYS.bets, list); }
+      function saveBets(list) { writeJSON(KEYS.bets, list); if (!isHydratingFromApi) pushDatabaseToAPI('bets'); }
       function getHistory() { return readJSON(KEYS.history, DEFAULT_HISTORY.slice()); }
-      function saveHistory(list) { writeJSON(KEYS.history, list.slice(0, 20)); }
+      function saveHistory(list) { writeJSON(KEYS.history, list.slice(0, 20)); if (!isHydratingFromApi) pushDatabaseToAPI('history'); }
       function getSettings() { return readJSON(KEYS.settings, { upiId: 'aviator@upi', qrCodeUrl: '', qrIsDataUrl: false }); }
-      function saveSettings(s) { writeJSON(KEYS.settings, s); }
+      function saveSettings(s) { writeJSON(KEYS.settings, s); if (!isHydratingFromApi) pushDatabaseToAPI('settings'); }
       function getVideos() { return readJSON(KEYS.videos, []); }
-      function saveVideos(list) { writeJSON(KEYS.videos, list); }
+      function saveVideos(list) { writeJSON(KEYS.videos, list); if (!isHydratingFromApi) pushDatabaseToAPI('videos'); }
+
+      /* ================= GOOGLE APPS SCRIPT LIVE CLOUD SYNC ================= */
+      function setAdminSyncBadge(state, label) {
+        const badge = document.getElementById('adminApiSyncBadge');
+        const dot = document.getElementById('adminApiSyncDot');
+        const text = document.getElementById('adminApiSyncText');
+        if (!badge || !dot || !text) return;
+        if (state === 'synced') {
+          badge.style.background = 'rgba(40, 167, 69, 0.16)';
+          badge.style.color = '#4ADE80';
+          badge.style.borderColor = 'rgba(74, 222, 128, 0.42)';
+          dot.style.background = '#4ADE80';
+          dot.style.boxShadow = '0 0 8px rgba(74, 222, 128, 0.75)';
+          text.textContent = label || 'API Synced';
+        } else if (state === 'error') {
+          badge.style.background = 'rgba(220, 53, 69, 0.16)';
+          badge.style.color = '#F87171';
+          badge.style.borderColor = 'rgba(248, 113, 113, 0.4)';
+          dot.style.background = '#F87171';
+          dot.style.boxShadow = 'none';
+          text.textContent = label || 'API Offline';
+        } else {
+          badge.style.background = 'rgba(255, 214, 0, 0.14)';
+          badge.style.color = '#FFD600';
+          badge.style.borderColor = 'rgba(255, 214, 0, 0.35)';
+          dot.style.background = '#FFD600';
+          dot.style.boxShadow = 'none';
+          text.textContent = label || 'Syncing...';
+        }
+      }
+
+      function buildCloudDatabasePayload() {
+        const usersArr = getUsers();
+        const usersMap = {};
+        if (Array.isArray(usersArr)) {
+          usersArr.forEach(u => {
+            if (u && u.mobile) usersMap[String(u.mobile)] = u;
+          });
+        }
+        const videos = getVideos();
+        const activeVid = getActiveVideoObj();
+        const settings = getSettings();
+        return {
+          appVersion: APP_VERSION,
+          updatedAt: new Date().toISOString(),
+          users: usersMap,
+          currentVideo: {
+            id: activeVid.id || 'vid_default_1',
+            title: activeVid.title || 'Default Flight Clip',
+            url: activeVid.url || DEFAULT_VIDEO_URL,
+            isLocal: Boolean(activeVid.isLocal),
+            localKey: activeVid.localKey || '',
+            crashTime: Math.max(4.5, Number(activeVid.crashTime) || 8.5),
+            createdAt: activeVid.createdAt || new Date().toISOString()
+          },
+          videoPlaylist: Array.isArray(videos) && videos.length > 0 ? videos : [activeVid],
+          paymentSettings: {
+            upiId: settings.upiId || 'aviator@upi',
+            qrCodeUrl: settings.qrCodeUrl || '',
+            qrIsDataUrl: Boolean(settings.qrIsDataUrl)
+          },
+          depositRequests: getDeposits(),
+          withdrawRequests: getWithdrawals(),
+          multiplierHistory: getHistory(),
+          betHistory: getBets().slice(0, 100),
+          emergencyCrashNonce: localStorage.getItem(KEYS.emergencyCrash) || ''
+        };
+      }
+
+      function normalizeRemoteUsers(remoteUsers) {
+        if (Array.isArray(remoteUsers)) return remoteUsers.filter(u => u && u.mobile);
+        if (remoteUsers && typeof remoteUsers === 'object') {
+          return Object.keys(remoteUsers).map(k => {
+            const u = remoteUsers[k];
+            if (!u || typeof u !== 'object') return null;
+            return Object.assign({ mobile: String(u.mobile || k) }, u);
+          }).filter(Boolean);
+        }
+        return [];
+      }
+
+      function applyRemoteDatabase(data) {
+        if (!data || data.appVersion !== APP_VERSION) return false;
+
+        const prevVideo = getActiveVideoObj();
+        const prevUrl = (prevVideo && !prevVideo.isLocal) ? (prevVideo.url || '') : '';
+        const prevLocalKey = (prevVideo && prevVideo.isLocal) ? (prevVideo.localKey || '') : '';
+
+        isHydratingFromApi = true;
+        try {
+          const usersArr = normalizeRemoteUsers(data.users);
+          writeJSON(KEYS.users, usersArr);
+
+          if (Array.isArray(data.depositRequests)) writeJSON(KEYS.deposits, data.depositRequests);
+          if (Array.isArray(data.withdrawRequests)) writeJSON(KEYS.withdrawals, data.withdrawRequests);
+          if (Array.isArray(data.multiplierHistory) && data.multiplierHistory.length > 0) {
+            writeJSON(KEYS.history, data.multiplierHistory.slice(0, 20));
+          }
+          if (Array.isArray(data.betHistory)) writeJSON(KEYS.bets, data.betHistory);
+
+          if (data.paymentSettings && typeof data.paymentSettings === 'object') {
+            const ps = data.paymentSettings;
+            writeJSON(KEYS.settings, {
+              upiId: ps.upiId || 'aviator@upi',
+              qrCodeUrl: ps.qrCodeUrl || '',
+              qrIsDataUrl: Boolean(ps.qrIsDataUrl)
+            });
+          }
+
+          let playlist = Array.isArray(data.videoPlaylist) ? data.videoPlaylist.filter(v => v && typeof v === 'object') : [];
+          if (data.currentVideo && typeof data.currentVideo === 'object') {
+            const cv = Object.assign({
+              id: data.currentVideo.id || 'vid_default_1',
+              title: data.currentVideo.title || 'Default Flight Clip',
+              url: data.currentVideo.url || '',
+              isLocal: Boolean(data.currentVideo.isLocal),
+              localKey: data.currentVideo.localKey || '',
+              crashTime: Math.max(4.5, Number(data.currentVideo.crashTime) || 8.5),
+              createdAt: data.currentVideo.createdAt || new Date().toISOString()
+            }, data.currentVideo);
+            const existingIdx = playlist.findIndex(v => v.id === cv.id);
+            if (existingIdx >= 0) playlist[existingIdx] = cv;
+            else playlist.unshift(cv);
+            writeJSON(KEYS.videos, playlist);
+            localStorage.setItem(KEYS.activeVideoId, cv.id);
+          } else if (playlist.length > 0) {
+            writeJSON(KEYS.videos, playlist);
+            if (!playlist.some(v => v.id === localStorage.getItem(KEYS.activeVideoId))) {
+              localStorage.setItem(KEYS.activeVideoId, playlist[0].id);
+            }
+          }
+
+          if (data.emergencyCrashNonce) {
+            const incomingNonce = String(data.emergencyCrashNonce);
+            if (incomingNonce !== lastHandledCrashNonce) {
+              localStorage.setItem(KEYS.emergencyCrash, incomingNonce);
+              lastHandledCrashNonce = incomingNonce;
+              if (!isAdminRoute && getCurrentUser()) {
+                triggerCrash(true);
+              }
+            }
+          }
+        } finally {
+          isHydratingFromApi = false;
+        }
+
+        // Refresh UI safely
+        if (isAdminRoute && sessionStorage.getItem('dream_admin_unlocked') === '1') {
+          refreshAdminAll(true);
+        } else if (getCurrentUser()) {
+          const nextVideo = getActiveVideoObj();
+          const nextUrl = (nextVideo && !nextVideo.isLocal) ? (nextVideo.url || '') : '';
+          const nextLocalKey = (nextVideo && nextVideo.isLocal) ? (nextVideo.localKey || '') : '';
+          const nextCrashTime = Math.max(4.5, Number(nextVideo.crashTime) || 8.5);
+
+          // Update crashTime silently without reloading <video> unless URL actually changed
+          currentCrashTime = nextCrashTime;
+          if (currentVideoObj) currentVideoObj.crashTime = nextCrashTime;
+
+          const urlActuallyChanged = (nextUrl !== prevUrl) || (nextLocalKey !== prevLocalKey);
+          if (urlActuallyChanged) {
+            loadActiveVideoSource();
+          } else if (currentVideoObj) {
+            currentVideoObj = Object.assign({}, currentVideoObj, nextVideo);
+          }
+          refreshAllUserUI();
+        }
+        return true;
+      }
+
+      async function pushDatabaseToAPI() {
+        if (apiPushInFlight) {
+          apiPushQueued = true;
+          return;
+        }
+        apiPushInFlight = true;
+        lastLocalPushAt = Date.now();
+        try {
+          const payload = buildCloudDatabasePayload();
+          const res = await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          lastLocalPushAt = Date.now();
+          setAdminSyncBadge('synced', 'API Synced');
+        } catch (err) {
+          setAdminSyncBadge('error', 'API Offline');
+        } finally {
+          apiPushInFlight = false;
+          if (apiPushQueued) {
+            apiPushQueued = false;
+            pushDatabaseToAPI();
+          }
+        }
+      }
+
+      async function fetchDatabaseFromAPI(isInitial) {
+        if (apiFetchInFlight) return;
+        // Skip overwriting local state while a local save is in flight or just finished
+        if (!isInitial && (apiPushInFlight || (Date.now() - lastLocalPushAt < 1500))) return;
+        apiFetchInFlight = true;
+        try {
+          const res = await fetch(API_URL, { method: 'GET', cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const rawText = await res.text();
+          let data = null;
+          try {
+            data = JSON.parse(rawText);
+          } catch (parseErr) {
+            data = null;
+          }
+
+          if (!data || typeof data !== 'object' || data.appVersion !== APP_VERSION) {
+            // Legacy/unrelated sheet data detected: initialize clean Aviator v1 schema and POST immediately
+            if (isInitial) {
+              const cleanPayload = buildCloudDatabasePayload();
+              const initRes = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(cleanPayload)
+              });
+              if (initRes.ok) {
+                lastLocalPushAt = Date.now();
+                setAdminSyncBadge('synced', 'API Synced');
+              } else {
+                setAdminSyncBadge('error', 'API Offline');
+              }
+            } else {
+              await pushDatabaseToAPI();
+            }
+          } else {
+            // Double-check a local push did not start while GET was awaiting
+            if (!apiPushInFlight && (isInitial || (Date.now() - lastLocalPushAt >= 1500))) {
+              applyRemoteDatabase(data);
+            }
+            setAdminSyncBadge('synced', 'API Synced');
+          }
+        } catch (err) {
+          setAdminSyncBadge('error', 'API Offline');
+        } finally {
+          apiFetchInFlight = false;
+        }
+      }
+
+      function startCloudSyncPolling() {
+        if (syncPollTimer) clearInterval(syncPollTimer);
+        fetchDatabaseFromAPI(true);
+        syncPollTimer = setInterval(() => {
+          fetchDatabaseFromAPI(false);
+        }, SYNC_POLL_MS);
+      }
 
       function getActiveVideoObj() {
         const list = getVideos();
@@ -3764,10 +4033,13 @@
         renderLiveBetsPanel();
 
         const activeObj = getActiveVideoObj();
-        if (!currentVideoObj || currentVideoObj.id !== activeObj.id || currentVideoObj.url !== activeObj.url || currentVideoObj.crashTime !== activeObj.crashTime) {
+        const urlChanged = !currentVideoObj ||
+          ((activeObj.isLocal ? activeObj.localKey : activeObj.url) !== (currentVideoObj.isLocal ? currentVideoObj.localKey : currentVideoObj.url));
+        if (urlChanged) {
           loadActiveVideoSource();
         } else {
           currentCrashTime = Math.max(4.5, Number(activeObj.crashTime) || 8.5);
+          currentVideoObj = Object.assign({}, currentVideoObj, activeObj);
           document.getElementById('videoSourceNote').textContent = 'Round #' + roundNumber + ' · Live Video Sync';
           document.getElementById('crashRuleNote').textContent = 'Betting Window: 4.0s';
           const videoEl = document.getElementById('gameVideo');
@@ -4218,7 +4490,7 @@
         refreshAdminAll();
       }
 
-      function refreshAdminAll() {
+      function refreshAdminAll(isBackgroundPoll) {
         const users = getUsers();
         const deps = getDeposits();
         const wds = getWithdrawals();
@@ -4231,7 +4503,7 @@
 
         renderAdminBonusSection(users);
         renderAdminVideoSection();
-        renderAdminUpiSection();
+        renderAdminUpiSection(isBackgroundPoll);
         renderAdminPaymentsSection(deps, wds);
         renderAdminUsersTable(users);
       }
@@ -4351,16 +4623,21 @@
         const activeVid = getActiveVideoObj();
         const previewEl = document.getElementById('adminPreviewVideo');
         if (activeVid.isLocal && activeVid.localKey) {
-          try {
-            const blob = await getVideoBlob(activeVid.localKey);
-            if (blob) {
-              previewEl.src = URL.createObjectURL(blob);
-            }
-          } catch (e) {}
+          if (previewEl.getAttribute('data-loaded-local') !== activeVid.localKey) {
+            try {
+              const blob = await getVideoBlob(activeVid.localKey);
+              if (blob) {
+                previewEl.src = URL.createObjectURL(blob);
+                previewEl.setAttribute('data-loaded-local', activeVid.localKey);
+                previewEl.removeAttribute('data-loaded-url');
+              }
+            } catch (e) {}
+          }
         } else if (activeVid.url) {
           if (previewEl.getAttribute('data-loaded-url') !== activeVid.url) {
             previewEl.src = activeVid.url;
             previewEl.setAttribute('data-loaded-url', activeVid.url);
+            previewEl.removeAttribute('data-loaded-local');
           }
         }
       }
@@ -4408,8 +4685,8 @@
 
         const list = getVideos();
         list.unshift(item);
-        saveVideos(list);
         localStorage.setItem(KEYS.activeVideoId, newId);
+        saveVideos(list);
 
         document.getElementById('adminVideoTitle').value = '';
         document.getElementById('adminVideoUrl').value = '';
@@ -4418,10 +4695,16 @@
         refreshAdminAll();
       }
 
-      function renderAdminUpiSection() {
+      function renderAdminUpiSection(isBackgroundPoll) {
         const s = getSettings();
-        document.getElementById('adminUpiId').value = s.upiId || 'aviator@upi';
-        document.getElementById('adminQrUrl').value = s.qrIsDataUrl ? '' : (s.qrCodeUrl || '');
+        const upiInput = document.getElementById('adminUpiId');
+        const qrInput = document.getElementById('adminQrUrl');
+        if (!isBackgroundPoll || document.activeElement !== upiInput) {
+          upiInput.value = s.upiId || 'aviator@upi';
+        }
+        if (!isBackgroundPoll || document.activeElement !== qrInput) {
+          qrInput.value = s.qrIsDataUrl ? '' : (s.qrCodeUrl || '');
+        }
         document.getElementById('adminQrPreviewUpi').textContent = s.upiId || 'aviator@upi';
         renderQrInto(document.getElementById('adminQrPreview'), s);
       }
@@ -4927,6 +5210,7 @@
           const nonce = String(Date.now());
           localStorage.setItem(KEYS.emergencyCrash, nonce);
           lastHandledCrashNonce = nonce;
+          pushDatabaseToAPI();
           toast('Emergency Crash signal broadcast live!', 'error');
         });
         document.getElementById('adminPlaylist').addEventListener('click', async (e) => {
@@ -4934,6 +5218,7 @@
           if (actBtn) {
             const vidId = actBtn.getAttribute('data-vid-activate');
             localStorage.setItem(KEYS.activeVideoId, vidId);
+            pushDatabaseToAPI();
             toast('Video switched live!', 'success');
             refreshAdminAll();
             return;
@@ -4949,10 +5234,10 @@
             const target = list.find(v => v.id === vidId);
             const next = list.filter(v => v.id !== vidId);
             if (target && target.isLocal && target.localKey) await deleteVideoBlob(target.localKey);
-            saveVideos(next);
             if (localStorage.getItem(KEYS.activeVideoId) === vidId) {
               localStorage.setItem(KEYS.activeVideoId, next[0].id);
             }
+            saveVideos(next);
             toast('Video removed from playlist.', 'info');
             refreshAdminAll();
           }
@@ -5043,6 +5328,7 @@
       setupVideoListeners();
       bindEvents();
       detectRoute();
+      startCloudSyncPolling();
     })();
   </script>
 </body>
