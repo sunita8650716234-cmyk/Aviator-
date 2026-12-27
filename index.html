@@ -696,20 +696,6 @@
       flex-shrink: 0;
     }
 
-    .vip-countdown-banner {
-      background: rgba(14, 14, 16, 0.86);
-      border: 1px solid rgba(74, 222, 128, 0.55);
-      color: #4ADE80;
-      font-size: 10.5px;
-      font-weight: 800;
-      letter-spacing: 0.03em;
-      padding: 4px 9px;
-      border-radius: 999px;
-      white-space: nowrap;
-      font-variant-numeric: tabular-nums;
-      backdrop-filter: blur(6px);
-    }
-
     .sched-status-box {
       display: flex;
       align-items: center;
@@ -2014,7 +2000,6 @@
             <div class="video-hud-top">
               <div id="phaseBadge" class="phase-badge phase-open">BETTING OPEN (4s)</div>
               <div class="video-top-right">
-                <div id="vipCountdownBanner" class="vip-countdown-banner hidden">VIP FLIGHT</div>
                 <button type="button" id="muteToggleBtn" class="video-icon-btn" aria-label="Toggle game sound">
                   <span id="muteToggleLabel">🔇 Tap for Sound</span>
                 </button>
@@ -4522,7 +4507,7 @@
           });
           if (betsChanged) saveBets(bets);
           refreshUserBalances();
-          toast('Random round paused for VIP Flight · Refunded ₹ ' + fmtMoney(refundedTotal), 'info');
+          toast('Round reset · Refunded ₹ ' + fmtMoney(refundedTotal), 'info');
         }
       }
 
@@ -4556,9 +4541,7 @@
         } else {
           currentCrashTime = Math.max(4.5, Number(activeObj.crashTime) || 8.5);
           currentVideoObj = Object.assign({}, currentVideoObj, activeObj);
-          document.getElementById('videoSourceNote').textContent = modeLabel === 'SCHEDULED'
-            ? 'Round #' + roundNumber + ' · VIP Flight'
-            : 'Round #' + roundNumber + ' · Live Video Sync';
+          document.getElementById('videoSourceNote').textContent = 'Round #' + roundNumber + ' · Live Video Sync';
           document.getElementById('crashRuleNote').textContent = 'Betting Window: 4.0s';
           const videoEl = document.getElementById('gameVideo');
           if (videoEl.src) {
@@ -4593,7 +4576,7 @@
               p.activeBetWonAmount = 0;
               p.betId = null;
             });
-            document.getElementById('videoSourceNote').textContent = 'Standing by for VIP Flight';
+            document.getElementById('videoSourceNote').textContent = 'Round #' + roundNumber + ' · Live Video Sync';
             document.getElementById('crashRuleNote').textContent = 'Betting Window: 4.0s';
             updateGameHUD();
             updateAllBetButtonsUI();
@@ -4650,9 +4633,7 @@
       function checkScheduledVipFlight() {
         const cfg = getFlightConfig();
         const sf = cfg.scheduledFlight;
-        const banner = document.getElementById('vipCountdownBanner');
         if (!sf || !sf.targetTimeMs || sf.executed || sf.id === lastExecutedScheduledId) {
-          if (banner) banner.classList.add('hidden');
           if (roundState === 'STANDBY') startNewRound();
           return;
         }
@@ -4660,35 +4641,27 @@
         const diff = sf.targetTimeMs - now;
 
         if (diff > 0) {
-          if (banner) {
-            banner.textContent = `VIP FLIGHT ${formatTime12h(sf.timeStr)} · ${formatCountdownHMS(diff)}`;
-            banner.classList.remove('hidden');
-          }
           if (diff <= 15000 && roundState === 'OPEN' && betPanels.every(p => p.betState === 'IDLE')) {
             roundState = 'STANDBY';
             standbyTargetTimeMs = sf.targetTimeMs;
             currentMultiplier = 1.00;
             currentRoundTime = 0.0;
             virtualClock = 0.0;
-            document.getElementById('videoSourceNote').textContent = 'Standing by for VIP Flight';
             updateGameHUD();
             updateAllBetButtonsUI();
           }
           return;
         }
 
-        // Launch scheduled VIP flight precisely at HH:MM:00 with a fresh 4-second betting window
+        // Execute scheduled flight silently at exact HH:MM:00 with a fresh 4-second betting window
         if (diff <= 0 && diff > -120000) {
           lastExecutedScheduledId = sf.id;
-          if (banner) banner.classList.add('hidden');
           if (roundState !== 'CRASHED' && roundState !== 'STANDBY') {
             refundActivePanelBets();
           }
           const targetMult = Math.max(1.01, Number(sf.crashMult) || 4.80);
-          toast('VIP Flight Betting Open (4s)!', 'success');
           startCustomRound(targetMult, 'SCHEDULED');
         } else {
-          if (banner) banner.classList.add('hidden');
           if (roundState === 'STANDBY') startNewRound();
         }
       }
@@ -4835,22 +4808,21 @@
         const centerMult = document.getElementById('centerMultDisplay');
 
         if (roundState === 'STANDBY') {
-          const rem = Math.max(0, standbyTargetTimeMs - Date.now());
           phaseBadge.className = 'phase-badge phase-open';
-          phaseBadge.textContent = 'SCHEDULED SOON';
-          centerSub.textContent = 'VIP FLIGHT STARTING IN ' + formatCountdownHMS(rem);
+          phaseBadge.textContent = 'NEXT ROUND SOON';
+          centerSub.textContent = 'WAITING FOR NEXT ROUND';
           centerMult.textContent = '1.00x';
           centerMult.className = 'center-mult open';
         } else if (roundState === 'OPEN') {
           const left = Math.max(0, BET_LOCK_SECONDS - currentRoundTime);
           phaseBadge.className = 'phase-badge phase-open';
           phaseBadge.textContent = 'BETTING OPEN (' + Math.ceil(left) + 's)';
-          centerSub.textContent = (activeRoundMode === 'SCHEDULED' ? 'VIP FLIGHT · ' : 'PLACE YOUR BET · ') + left.toFixed(1) + 's';
+          centerSub.textContent = 'PLACE YOUR BET · ' + left.toFixed(1) + 's';
           centerMult.textContent = '1.00x';
           centerMult.className = 'center-mult open';
         } else if (roundState === 'FLYING') {
           phaseBadge.className = 'phase-badge phase-flying';
-          phaseBadge.textContent = activeRoundMode === 'SCHEDULED' ? 'VIP FLIGHT · LIVE' : 'IN FLIGHT · BET LOCKED';
+          phaseBadge.textContent = 'IN FLIGHT · BET LOCKED';
           centerSub.textContent = betPanels.some(p => p.betState === 'BET_PLACED') ? 'CASH OUT BEFORE CRASH' : 'ROUND IN PROGRESS';
           centerMult.textContent = currentMultiplier.toFixed(2) + 'x';
           centerMult.className = 'center-mult';
@@ -5019,7 +4991,7 @@
           btn.classList.add('state-locked');
           btn.disabled = true;
           label.textContent = 'BET LOCKED';
-          sub.textContent = 'VIP flight starting...';
+          sub.textContent = 'Next round starting...';
         } else {
           btn.classList.add('state-locked');
           btn.disabled = true;
