@@ -1968,11 +1968,13 @@
             <div class="video-hud-top">
               <div id="phaseBadge" class="phase-badge phase-open">BETTING OPEN (4s)</div>
               <div class="video-top-right">
-                <button type="button" id="muteToggleBtn" class="video-icon-btn" aria-label="Toggle video sound">
+                <button type="button" id="muteToggleBtn" class="video-icon-btn" aria-label="Toggle game sound">
                   <span id="muteToggleLabel">🔇 Tap for Sound</span>
                 </button>
               </div>
             </div>
+            <audio id="flyingAudioEl" loop preload="auto"></audio>
+            <audio id="crashAudioEl" preload="auto"></audio>
 
             <div class="video-center-hud">
               <div id="centerSubLabel" class="center-sub">BETTING OPEN</div>
@@ -2229,7 +2231,7 @@
                   <input id="withdrawAmount" class="input tabular" type="number" min="500" max="1000" step="any" placeholder="Enter ₹500 to ₹1,000" required style="padding-right:74px;" />
                   <button type="button" id="withdrawMaxBtn" class="btn-sm btn-dark" style="position:absolute;right:6px;min-height:34px;">Max</button>
                 </div>
-                <span class="form-note">Available balance: <strong id="withdrawAvailBalance" class="tabular" style="color:var(--text-primary);">₹ 0.00</strong> • Daily limit: <strong style="color:var(--yellow);">₹1,500/day</strong></span>
+                <span class="form-note">Available: <strong id="withdrawAvailBalance" class="tabular" style="color:var(--text-primary);">₹ 0.00</strong> · Daily left: <strong id="withdrawDailyRemaining" class="tabular" style="color:var(--yellow);">₹ 1,500.00</strong> / ₹1,500</span>
               </div>
               <div class="field">
                 <label for="withdrawPayout">Your UPI ID / Bank Details</label>
@@ -2604,10 +2606,41 @@
           <video id="adminPreviewVideo" class="admin-preview-video" controls muted playsinline></video>
         </div>
 
-        <div class="card">
-          <h3 class="card-title" style="margin-bottom:4px;">Saved Video Playlist</h3>
-          <p class="card-subtitle" style="margin-bottom:12px;">Switch active round video anytime with one click.</p>
-          <div id="adminPlaylist"></div>
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="card">
+            <h3 class="card-title" style="margin-bottom:4px;">Saved Video Playlist</h3>
+            <p class="card-subtitle" style="margin-bottom:12px;">Switch active round video anytime with one click.</p>
+            <div id="adminPlaylist"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Game Sound Engine (Dual-Track Audio)</h3>
+                <div class="card-subtitle">Synced live via Google Sheet API. Leave blank to use built-in Web Audio synth.</div>
+              </div>
+            </div>
+            <form id="adminAudioForm" novalidate>
+              <div class="field">
+                <label for="adminFlyingAudioUrl">Runway &amp; Flying Music URL (.mp3)</label>
+                <input id="adminFlyingAudioUrl" class="input" type="url" placeholder="https://.../runway-flying-loop.mp3" />
+                <span class="form-note">Loops continuously during Betting/Runway &amp; active Flight until crash.</span>
+              </div>
+              <div class="field">
+                <label for="adminCrashAudioUrl">Crash Sound URL (.mp3)</label>
+                <input id="adminCrashAudioUrl" class="input" type="url" placeholder="https://.../crash-boom.mp3" />
+                <span class="form-note">Stops Track 1 instantly at FLEW AWAY! and plays once on crash.</span>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                <button type="submit" class="btn-primary btn-green" style="flex:1;min-width:150px;">Save &amp; Sync Audio URLs</button>
+                <button type="button" id="resetAudioSynthBtn" class="btn-sm btn-dark" style="min-height:48px;padding:0 14px;">Use Built-In Synth</button>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" id="testFlyingAudioBtn" class="btn-sm btn-yellow" style="flex:1;min-height:38px;">Test Runway/Flying</button>
+                <button type="button" id="testCrashAudioBtn" class="btn-sm btn-red" style="flex:1;min-height:38px;">Test Crash SFX</button>
+              </div>
+            </form>
+          </div>
         </div>
       </section>
 
@@ -2727,7 +2760,8 @@
         settings: 'dream_settings',
         history: 'dream_history',
         bets: 'dream_bet_history',
-        emergencyCrash: 'dream_emergency_crash'
+        emergencyCrash: 'dream_emergency_crash',
+        soundConfig: 'dream_sound_config'
       };
 
       const API_URL = "https://script.google.com/macros/s/AKfycbyhyk7YdPcKqGcvvpyFeZ3CYD1d9lPHNE8NzfMK-ONcZijt3ebzzNBOkfExD8YGyQQf/exec";
@@ -2737,6 +2771,11 @@
       const ADMIN_PIN = '1234';
       const BET_LOCK_SECONDS = 4.0;
       const CRASH_HOLD_MS = 2800;
+      const DEPOSIT_MIN = 200;
+      const DEPOSIT_MAX = 1000;
+      const WITHDRAW_MIN = 500;
+      const WITHDRAW_MAX = 1000;
+      const WITHDRAW_DAILY_MAX = 1500;
       const DEFAULT_VIDEO_URL = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4';
       const DEFAULT_HISTORY = [3.49, 9.19, 82.69, 1.10, 9.45, 1.87, 5.62, 1.28, 14.30, 2.41];
 
@@ -2778,6 +2817,13 @@
       let videoUsingFallbackClock = true;
       let userHasInteracted = false;
       let userExplicitlyMuted = false;
+      // Dual-Track Sound Engine Runtime State
+      let audioCtx = null;
+      let synthEngineNodes = null;
+      let loadedFlyingAudioUrl = '';
+      let loadedCrashAudioUrl = '';
+      let flyingAudioFailed = false;
+      let crashAudioFailed = false;
       let lastFrameTs = 0;
       let virtualClock = 0;
       let crashHoldTimer = null;
@@ -2993,6 +3039,27 @@
       function saveSettings(s) { writeJSON(KEYS.settings, s); if (!isHydratingFromApi) pushDatabaseToAPI('settings'); }
       function getVideos() { return readJSON(KEYS.videos, []); }
       function saveVideos(list) { writeJSON(KEYS.videos, list); if (!isHydratingFromApi) pushDatabaseToAPI('videos'); }
+      function getSoundConfig() {
+        const sc = readJSON(KEYS.soundConfig, null);
+        if (sc && typeof sc === 'object') {
+          return {
+            flyingAudioUrl: typeof sc.flyingAudioUrl === 'string' ? sc.flyingAudioUrl : '',
+            crashAudioUrl: typeof sc.crashAudioUrl === 'string' ? sc.crashAudioUrl : '',
+            updatedAt: sc.updatedAt || ''
+          };
+        }
+        return { flyingAudioUrl: '', crashAudioUrl: '', updatedAt: '' };
+      }
+      function saveSoundConfig(sc) {
+        const next = {
+          flyingAudioUrl: typeof sc.flyingAudioUrl === 'string' ? sc.flyingAudioUrl.trim() : '',
+          crashAudioUrl: typeof sc.crashAudioUrl === 'string' ? sc.crashAudioUrl.trim() : '',
+          updatedAt: new Date().toISOString()
+        };
+        writeJSON(KEYS.soundConfig, next);
+        syncSoundSources(next);
+        if (!isHydratingFromApi) pushDatabaseToAPI('soundConfig');
+      }
 
       /* ================= GOOGLE APPS SCRIPT LIVE CLOUD SYNC ================= */
       function setAdminSyncBadge(state, label) {
@@ -3058,6 +3125,7 @@
           withdrawRequests: getWithdrawals(),
           multiplierHistory: getHistory(),
           betHistory: getBets().slice(0, 100),
+          soundConfig: getSoundConfig(),
           emergencyCrashNonce: localStorage.getItem(KEYS.emergencyCrash) || ''
         };
       }
@@ -3123,6 +3191,16 @@
             if (!playlist.some(v => v.id === localStorage.getItem(KEYS.activeVideoId))) {
               localStorage.setItem(KEYS.activeVideoId, playlist[0].id);
             }
+          }
+
+          if (data.soundConfig && typeof data.soundConfig === 'object') {
+            const sc = {
+              flyingAudioUrl: typeof data.soundConfig.flyingAudioUrl === 'string' ? data.soundConfig.flyingAudioUrl.trim() : '',
+              crashAudioUrl: typeof data.soundConfig.crashAudioUrl === 'string' ? data.soundConfig.crashAudioUrl.trim() : '',
+              updatedAt: data.soundConfig.updatedAt || ''
+            };
+            writeJSON(KEYS.soundConfig, sc);
+            syncSoundSources(sc);
           }
 
           if (data.emergencyCrashNonce) {
@@ -3730,6 +3808,11 @@
           }).join('');
         }
 
+        const todayUsed = getTodayWithdrawnTotal(user.mobile);
+        const dailyLeft = Math.max(0, Number((WITHDRAW_DAILY_MAX - todayUsed).toFixed(2)));
+        const dailyLeftEl = document.getElementById('withdrawDailyRemaining');
+        if (dailyLeftEl) dailyLeftEl.textContent = '₹ ' + fmtMoney(dailyLeft);
+
         const wds = getWithdrawals().filter(w => w.userMobile === user.mobile);
         const wdListEl = document.getElementById('userWithdrawalsList');
         if (wds.length === 0) {
@@ -3833,85 +3916,94 @@
         document.getElementById('withdrawSection').classList.toggle('hidden', isDep);
       }
 
-          function handleDepositSubmit(e) {
-      e.preventDefault();
-      const user = getCurrentUser();
-      if (!user) return;
-      const amt = Number(document.getElementById('depositAmount').value);
-      const utr = document.getElementById('depositUtr').value.replace(/\D/g, '').trim();
-      const errEl = document.getElementById('depositError');
-      errEl.classList.add('hidden');
-
-      if (!Number.isFinite(amt) || amt < 200 || amt > 1000) {
-        errEl.textContent = 'Deposit amount must be between ₹200 and ₹1,000.';
-        errEl.classList.remove('hidden');
-        return;
+      function getTodayWithdrawnTotal(userMobile) {
+        const todayStr = new Date().toDateString();
+        const total = getWithdrawals()
+          .filter(w => w.userMobile === userMobile && w.status !== 'REJECTED' && new Date(w.createdAt).toDateString() === todayStr)
+          .reduce((sum, w) => sum + (Number(w.amount) || 0), 0);
+        return Number(total.toFixed(2));
       }
 
-      if (!/^\d{12}$/.test(utr)) {
-        errEl.textContent = 'Please enter a valid 12-digit UTR number.';
-        errEl.classList.remove('hidden');
-        return;
+      function handleDepositSubmit(e) {
+        e.preventDefault();
+        const user = getCurrentUser();
+        if (!user) return;
+        const amt = Number(document.getElementById('depositAmount').value);
+        const utr = document.getElementById('depositUtr').value.replace(/\D/g, '').trim();
+        const errEl = document.getElementById('depositError');
+        errEl.classList.add('hidden');
+
+        if (!Number.isFinite(amt) || amt < DEPOSIT_MIN || amt > DEPOSIT_MAX) {
+          errEl.textContent = 'Deposit amount must be between ₹200 and ₹1,000.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        if (!/^\d{12}$/.test(utr)) {
+          errEl.textContent = 'Please enter a valid 12-digit UTR number.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        const deposits = getDeposits();
+        if (deposits.some(d => d.utr === utr)) {
+          errEl.textContent = 'This UTR number has already been submitted.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        deposits.unshift({
+          id: uid('dep'),
+          userId: user.id,
+          userName: user.name,
+          userMobile: user.mobile,
+          amount: Number(amt.toFixed(2)),
+          utr: utr,
+          status: 'PENDING',
+          bonusCredited: false,
+          createdAt: new Date().toISOString(),
+          processedAt: null
+        });
+        saveDeposits(deposits);
+        document.getElementById('depositForm').reset();
+        toast('Deposit request submitted! Awaiting approval.', 'success');
+        renderWalletSection();
       }
 
-      const deposits = getDeposits();
-      if (deposits.some(d => d.utr === utr)) {
-        errEl.textContent = 'This UTR number has already been submitted.';
-        errEl.classList.remove('hidden');
-        return;
-      }
+      function handleWithdrawSubmit(e) {
+        e.preventDefault();
+        const user = getCurrentUser();
+        if (!user) return;
+        const amt = Number(document.getElementById('withdrawAmount').value);
+        const payout = document.getElementById('withdrawPayout').value.trim();
+        const errEl = document.getElementById('withdrawError');
+        errEl.classList.add('hidden');
 
-      deposits.unshift({
-        id: uid('dep'),
-        userId: user.id,
-        userName: user.name,
-        userMobile: user.mobile,
-        amount: Number(amt.toFixed(2)),
-        utr: utr,
-        status: 'PENDING',
-        bonusCredited: false,
-        createdAt: new Date().toISOString(),
-        processedAt: null
-      });
-      saveDeposits(deposits);
-      document.getElementById('depositForm').reset();
-      toast('Deposit request submitted! Awaiting approval.', 'success');
-      renderWalletSection();
-    }
+        if (!Number.isFinite(amt) || amt < WITHDRAW_MIN || amt > WITHDRAW_MAX) {
+          errEl.textContent = 'Single withdrawal must be between ₹500 and ₹1,000.';
+          errEl.classList.remove('hidden');
+          return;
+        }
 
-    function handleWithdrawSubmit(e) {
-      e.preventDefault();
-      const user = getCurrentUser();
-      if (!user) return;
-      const amt = Number(document.getElementById('withdrawAmount').value);
-      const payout = document.getElementById('withdrawPayout').value.trim();
-      const errEl = document.getElementById('withdrawError');
-      errEl.classList.add('hidden');
+        const wds = getWithdrawals();
+        const usedToday = getTodayWithdrawnTotal(user.mobile);
+        const rem = Math.max(0, Number((WITHDRAW_DAILY_MAX - usedToday).toFixed(2)));
+        if (rem < WITHDRAW_MIN) {
+          errEl.textContent = `Daily withdrawal limit is ₹1,500. Remaining today: ₹ ${fmtMoney(rem)} (Min request ₹500).`;
+          errEl.classList.remove('hidden');
+          return;
+        }
+        if (usedToday + amt > WITHDRAW_DAILY_MAX + 1e-9) {
+          errEl.textContent = `Daily withdrawal limit is ₹1,500. Remaining today: ₹ ${fmtMoney(rem)}.`;
+          errEl.classList.remove('hidden');
+          return;
+        }
 
-      if (!Number.isFinite(amt) || amt < 500 || amt > 1000) {
-        errEl.textContent = 'Single withdrawal must be between ₹500 and ₹1,000.';
-        errEl.classList.remove('hidden');
-        return;
-      }
-
-      const wds = getWithdrawals();
-      const todayStr = new Date().toISOString().slice(0, 10);
-      const usedToday = wds
-        .filter(w => w.userMobile === user.mobile && w.status !== 'REJECTED' && String(w.createdAt || '').slice(0, 10) === todayStr)
-        .reduce((sum, w) => sum + Number(w.amount || 0), 0);
-
-      if (usedToday + amt > 1500) {
-        const rem = Math.max(0, 1500 - usedToday);
-        errEl.textContent = 'Daily withdrawal limit is ₹1,500. Remaining today: ₹' + rem.toFixed(0) + '.';
-        errEl.classList.remove('hidden');
-        return;
-      }
-
-      if (amt > user.balance) {
-        errEl.textContent = 'Insufficient balance. Maximum available: ₹ ' + fmtMoney(user.balance);
-        errEl.classList.remove('hidden');
-        return;
-      }
+        if (amt > user.balance) {
+          errEl.textContent = 'Insufficient balance. Maximum available: ₹ ' + fmtMoney(user.balance);
+          errEl.classList.remove('hidden');
+          return;
+        }
 
       if (payout.length < 5) {
         errEl.textContent = 'Please enter your valid UPI ID or bank details.';
@@ -3988,9 +4080,10 @@
         const btn = document.getElementById('muteToggleBtn');
         const label = document.getElementById('muteToggleLabel');
         if (!btn || !label) return;
-        if (isMuted) {
+        const soundActive = userHasInteracted && !userExplicitlyMuted;
+        if (!soundActive) {
           btn.classList.remove('is-on');
-          label.textContent = '🔇 Tap for Sound';
+          label.textContent = userHasInteracted ? '🔇 Sound Off' : '🔇 Tap for Sound';
           btn.setAttribute('aria-pressed', 'false');
         } else {
           btn.classList.add('is-on');
@@ -3999,49 +4092,377 @@
         }
       }
 
+      /* ================= DUAL-TRACK GAME SOUND ENGINE ================= */
+      function ensureAudioContext() {
+        try {
+          if (!audioCtx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return null;
+            audioCtx = new AudioCtx();
+          }
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+          }
+          return audioCtx;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function syncSoundSources(cfg) {
+        const sc = cfg || getSoundConfig();
+        const flyEl = document.getElementById('flyingAudioEl');
+        const crashEl = document.getElementById('crashAudioEl');
+        const nextFly = (sc.flyingAudioUrl || '').trim();
+        const nextCrash = (sc.crashAudioUrl || '').trim();
+
+        // Only reload Track 1 if URL actually changed (never interrupt looping playback on poll)
+        if (nextFly !== loadedFlyingAudioUrl) {
+          loadedFlyingAudioUrl = nextFly;
+          flyingAudioFailed = false;
+          if (flyEl) {
+            if (nextFly) {
+              flyEl.src = nextFly;
+              flyEl.load();
+              if (userHasInteracted && !userExplicitlyMuted && !isAdminRoute && roundState !== 'CRASHED') {
+                stopSynthEngineHum();
+                flyEl.volume = 0.85;
+                flyEl.muted = false;
+                const p = flyEl.play();
+                if (p && p.catch) {
+                  p.catch(() => {
+                    flyingAudioFailed = true;
+                    startSynthEngineHum();
+                  });
+                }
+              }
+            } else {
+              try { flyEl.pause(); flyEl.removeAttribute('src'); flyEl.load(); } catch (e) {}
+              if (userHasInteracted && !userExplicitlyMuted && !isAdminRoute && roundState !== 'CRASHED') {
+                startSynthEngineHum();
+              }
+            }
+          }
+        }
+
+        if (nextCrash !== loadedCrashAudioUrl) {
+          loadedCrashAudioUrl = nextCrash;
+          crashAudioFailed = false;
+          if (crashEl) {
+            if (nextCrash) {
+              crashEl.src = nextCrash;
+              crashEl.load();
+            } else {
+              try { crashEl.pause(); crashEl.removeAttribute('src'); crashEl.load(); } catch (e) {}
+            }
+          }
+        }
+      }
+
+      function startSynthEngineHum() {
+        if (!userHasInteracted || userExplicitlyMuted) return;
+        const ctx = ensureAudioContext();
+        if (!ctx || synthEngineNodes) return;
+        try {
+          const master = ctx.createGain();
+          master.gain.setValueAtTime(0.0001, ctx.currentTime);
+          master.gain.exponentialRampToValueAtTime(0.11, ctx.currentTime + 0.18);
+          master.connect(ctx.destination);
+
+          // Low rumble oscillator (propeller/engine body)
+          const osc1 = ctx.createOscillator();
+          osc1.type = 'sawtooth';
+          osc1.frequency.setValueAtTime(58, ctx.currentTime);
+
+          // Harmonic turbine oscillator
+          const osc2 = ctx.createOscillator();
+          osc2.type = 'triangle';
+          osc2.frequency.setValueAtTime(116, ctx.currentTime);
+
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(240, ctx.currentTime);
+          filter.Q.setValueAtTime(2.2, ctx.currentTime);
+
+          const osc1Gain = ctx.createGain();
+          osc1Gain.gain.value = 0.55;
+          const osc2Gain = ctx.createGain();
+          osc2Gain.gain.value = 0.3;
+
+          osc1.connect(osc1Gain);
+          osc2.connect(osc2Gain);
+          osc1Gain.connect(filter);
+          osc2Gain.connect(filter);
+          filter.connect(master);
+
+          // Subtle soft wind/jet hiss
+          const bufLen = ctx.sampleRate * 2;
+          const noiseBuf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+          const data = noiseBuf.getChannelData(0);
+          for (let i = 0; i < bufLen; i++) data[i] = Math.random() * 2 - 1;
+          const noise = ctx.createBufferSource();
+          noise.buffer = noiseBuf;
+          noise.loop = true;
+
+          const noiseFilter = ctx.createBiquadFilter();
+          noiseFilter.type = 'bandpass';
+          noiseFilter.frequency.setValueAtTime(420, ctx.currentTime);
+          noiseFilter.Q.value = 0.9;
+
+          const noiseGain = ctx.createGain();
+          noiseGain.gain.value = 0.14;
+
+          noise.connect(noiseFilter);
+          noiseFilter.connect(noiseGain);
+          noiseGain.connect(master);
+
+          osc1.start();
+          osc2.start();
+          noise.start();
+
+          synthEngineNodes = { master, osc1, osc2, filter, noise, noiseFilter };
+        } catch (e) {
+          synthEngineNodes = null;
+        }
+      }
+
+      function updateSynthEnginePitch() {
+        if (!synthEngineNodes || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const isFlying = roundState === 'FLYING';
+        const climb = isFlying ? Math.min(1.6, Math.max(0, Math.log(Math.max(1, currentMultiplier)) * 0.65)) : 0;
+        const baseFreq = isFlying ? 72 + climb * 78 : 54 + Math.sin(performance.now() * 0.004) * 3;
+        const cutoff = isFlying ? 320 + climb * 520 : 210;
+        try {
+          synthEngineNodes.osc1.frequency.setTargetAtTime(baseFreq, now, 0.08);
+          synthEngineNodes.osc2.frequency.setTargetAtTime(baseFreq * 2.02, now, 0.08);
+          synthEngineNodes.filter.frequency.setTargetAtTime(cutoff, now, 0.1);
+          synthEngineNodes.noiseFilter.frequency.setTargetAtTime(isFlying ? 520 + climb * 650 : 340, now, 0.1);
+        } catch (e) {}
+      }
+
+      function stopSynthEngineHum() {
+        if (!synthEngineNodes) return;
+        const nodes = synthEngineNodes;
+        synthEngineNodes = null;
+        try {
+          if (audioCtx) {
+            const now = audioCtx.currentTime;
+            nodes.master.gain.cancelScheduledValues(now);
+            nodes.master.gain.setTargetAtTime(0.0001, now, 0.03);
+          }
+          setTimeout(() => {
+            try { nodes.osc1.stop(); } catch (e) {}
+            try { nodes.osc2.stop(); } catch (e) {}
+            try { nodes.noise.stop(); } catch (e) {}
+            try { nodes.master.disconnect(); } catch (e) {}
+          }, 120);
+        } catch (e) {}
+      }
+
+      function playSynthCrashBoom() {
+        if (!userHasInteracted || userExplicitlyMuted) return;
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime;
+          // Punchy sub-bass boom drop
+          const sub = ctx.createOscillator();
+          sub.type = 'sine';
+          sub.frequency.setValueAtTime(145, now);
+          sub.frequency.exponentialRampToValueAtTime(32, now + 0.55);
+
+          const subGain = ctx.createGain();
+          subGain.gain.setValueAtTime(0.55, now);
+          subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+
+          sub.connect(subGain);
+          subGain.connect(ctx.destination);
+          sub.start(now);
+          sub.stop(now + 0.7);
+
+          // Filtered noise explosion burst
+          const dur = 0.75;
+          const bufLen = Math.floor(ctx.sampleRate * dur);
+          const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufLen; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufLen, 1.35);
+          }
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+
+          const filt = ctx.createBiquadFilter();
+          filt.type = 'lowpass';
+          filt.frequency.setValueAtTime(1800, now);
+          filt.frequency.exponentialRampToValueAtTime(160, now + dur);
+
+          const nGain = ctx.createGain();
+          nGain.gain.setValueAtTime(0.45, now);
+          nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+          src.connect(filt);
+          filt.connect(nGain);
+          nGain.connect(ctx.destination);
+          src.start(now);
+
+          // Crisp fly-away swoosh descending chime
+          const whoosh = ctx.createOscillator();
+          whoosh.type = 'sawtooth';
+          whoosh.frequency.setValueAtTime(420, now);
+          whoosh.frequency.exponentialRampToValueAtTime(95, now + 0.35);
+          const wGain = ctx.createGain();
+          wGain.gain.setValueAtTime(0.08, now);
+          wGain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+          whoosh.connect(wGain);
+          wGain.connect(ctx.destination);
+          whoosh.start(now);
+          whoosh.stop(now + 0.4);
+        } catch (e) {}
+      }
+
+      function stopTrack1Flying() {
+        const flyEl = document.getElementById('flyingAudioEl');
+        if (flyEl) {
+          try { flyEl.pause(); flyEl.currentTime = 0; } catch (e) {}
+        }
+        stopSynthEngineHum();
+      }
+
+      function stopTrack2Crash() {
+        const crashEl = document.getElementById('crashAudioEl');
+        if (crashEl) {
+          try { crashEl.pause(); crashEl.currentTime = 0; } catch (e) {}
+        }
+      }
+
+      function startTrack1Flying(forceRestart) {
+        if (!userHasInteracted || userExplicitlyMuted) return;
+        stopTrack2Crash();
+        const sc = getSoundConfig();
+        const flyEl = document.getElementById('flyingAudioEl');
+        const url = (sc.flyingAudioUrl || '').trim();
+        if (url && flyEl && !flyingAudioFailed) {
+          if (flyEl.getAttribute('src') !== url) {
+            loadedFlyingAudioUrl = url;
+            flyEl.src = url;
+          }
+          stopSynthEngineHum();
+          try {
+            if (forceRestart) flyEl.currentTime = 0;
+            flyEl.volume = 0.85;
+            flyEl.muted = false;
+            const p = flyEl.play();
+            if (p && p.catch) {
+              p.catch(() => {
+                flyingAudioFailed = true;
+                startSynthEngineHum();
+              });
+            }
+          } catch (e) {
+            flyingAudioFailed = true;
+            startSynthEngineHum();
+          }
+        } else {
+          if (flyEl) {
+            try { flyEl.pause(); } catch (e) {}
+          }
+          startSynthEngineHum();
+        }
+      }
+
+      function playTrack2Crash() {
+        stopTrack1Flying();
+        if (!userHasInteracted || userExplicitlyMuted) return;
+        const sc = getSoundConfig();
+        const crashEl = document.getElementById('crashAudioEl');
+        const url = (sc.crashAudioUrl || '').trim();
+        if (url && crashEl && !crashAudioFailed) {
+          if (crashEl.getAttribute('src') !== url) {
+            loadedCrashAudioUrl = url;
+            crashEl.src = url;
+          }
+          try {
+            crashEl.currentTime = 0;
+            crashEl.volume = 0.95;
+            crashEl.muted = false;
+            const p = crashEl.play();
+            if (p && p.catch) {
+              p.catch(() => {
+                crashAudioFailed = true;
+                playSynthCrashBoom();
+              });
+            }
+          } catch (e) {
+            crashAudioFailed = true;
+            playSynthCrashBoom();
+          }
+        } else {
+          playSynthCrashBoom();
+        }
+      }
+
+      function stopAllGameAudio() {
+        stopTrack1Flying();
+        stopTrack2Crash();
+      }
+
+      function setupAudioElementListeners() {
+        const flyEl = document.getElementById('flyingAudioEl');
+        const crashEl = document.getElementById('crashAudioEl');
+        if (flyEl) {
+          flyEl.addEventListener('error', () => {
+            if (loadedFlyingAudioUrl) {
+              flyingAudioFailed = true;
+              if (userHasInteracted && !userExplicitlyMuted && !isAdminRoute && roundState !== 'CRASHED') {
+                startSynthEngineHum();
+              }
+            }
+          });
+        }
+        if (crashEl) {
+          crashEl.addEventListener('error', () => {
+            if (loadedCrashAudioUrl) {
+              crashAudioFailed = true;
+            }
+          });
+        }
+        syncSoundSources(getSoundConfig());
+      }
+
       function playVideoWithPreferredAudio(videoEl, restart) {
         if (!videoEl) return;
         try {
           if (restart) videoEl.currentTime = 0;
-          const wantsSound = userHasInteracted && !userExplicitlyMuted;
-          videoEl.volume = 1.0;
-          if (wantsSound) {
-            videoEl.muted = false;
-            videoEl.removeAttribute('muted');
-          } else if (userExplicitlyMuted) {
-            videoEl.muted = true;
-          }
-          updateSoundToggleUI(videoEl.muted);
+          // Keep background video muted when dual-track Game Sound Engine drives audio
+          videoEl.muted = true;
+          updateSoundToggleUI();
           const p = videoEl.play();
           if (p && p.catch) {
-            p.catch(() => {
-              // Fallback to muted autoplay so visuals keep running until user interaction
-              videoEl.muted = true;
-              updateSoundToggleUI(true);
-              const mp = videoEl.play();
-              if (mp && mp.catch) mp.catch(() => {});
-            });
+            p.catch(() => {});
           }
         } catch (e) {}
       }
 
       function unlockVideoAudio() {
-        const v = document.getElementById('gameVideo');
         userHasInteracted = true;
-        if (!v || userExplicitlyMuted) return;
-        v.muted = false;
-        v.volume = 1.0;
-        v.removeAttribute('muted');
-        if (roundState !== 'CRASHED' && v.src && v.paused) {
-          const p = v.play();
-          if (p && p.catch) {
-            p.catch(() => {
-              v.muted = true;
-              updateSoundToggleUI(true);
-            });
+        if (userExplicitlyMuted) {
+          updateSoundToggleUI();
+          return;
+        }
+        ensureAudioContext();
+        const v = document.getElementById('gameVideo');
+        if (v) {
+          v.muted = true;
+          if (roundState !== 'CRASHED' && v.src && v.paused) {
+            const p = v.play();
+            if (p && p.catch) p.catch(() => {});
           }
         }
-        updateSoundToggleUI(v.muted);
+        if (!isAdminRoute && getCurrentUser() && activeUserTab === 'game' && roundState !== 'CRASHED') {
+          startTrack1Flying(false);
+        }
+        updateSoundToggleUI();
       }
 
       function setupVideoListeners() {
@@ -4110,6 +4531,7 @@
         if (videoEl) {
           try { videoEl.pause(); } catch (e) {}
         }
+        stopAllGameAudio();
       }
 
       function startNewRound() {
@@ -4146,6 +4568,8 @@
             playVideoWithPreferredAudio(videoEl, true);
           }
         }
+        // Resume Track 1 (Runway & Flying Loop) when next round begins
+        startTrack1Flying(false);
         updateGameHUD();
         updateAllBetButtonsUI();
       }
@@ -4173,6 +4597,9 @@
         roundState = 'CRASHED';
         const crashMult = isEmergency ? Math.max(1.00, currentMultiplier) : calcMultiplier(currentCrashTime);
         currentMultiplier = crashMult;
+
+        // Immediately stop/reset Track 1 and play Track 2 (Crash Sound Effect) once
+        playTrack2Crash();
 
         // Every panel with an active Orange button loses its deducted bet independently
         let lostTotal = 0;
@@ -4242,6 +4669,7 @@
         }
 
         updateGameHUD();
+        updateSynthEnginePitch();
         updateLiveFeedProgress();
         // Independent Auto Cash Out trigger per panel when in Auto mode
         betPanels.forEach((p, idx) => {
@@ -4598,6 +5026,7 @@
 
         renderAdminBonusSection(users);
         renderAdminVideoSection();
+        renderAdminAudioSection(isBackgroundPoll);
         renderAdminUpiSection(isBackgroundPoll);
         renderAdminPaymentsSection(deps, wds);
         renderAdminUsersTable(users);
@@ -4788,6 +5217,27 @@
         fileInput.value = '';
         toast('Video published & synced live (' + item.crashTime.toFixed(1) + 's crash)!', 'success');
         refreshAdminAll();
+      }
+
+      function renderAdminAudioSection(isBackgroundPoll) {
+        const sc = getSoundConfig();
+        const flyInput = document.getElementById('adminFlyingAudioUrl');
+        const crashInput = document.getElementById('adminCrashAudioUrl');
+        if (flyInput && (!isBackgroundPoll || document.activeElement !== flyInput)) {
+          flyInput.value = sc.flyingAudioUrl || '';
+        }
+        if (crashInput && (!isBackgroundPoll || document.activeElement !== crashInput)) {
+          crashInput.value = sc.crashAudioUrl || '';
+        }
+      }
+
+      function handleAdminAudioSubmit(e) {
+        e.preventDefault();
+        const flyingAudioUrl = (document.getElementById('adminFlyingAudioUrl').value || '').trim();
+        const crashAudioUrl = (document.getElementById('adminCrashAudioUrl').value || '').trim();
+        saveSoundConfig({ flyingAudioUrl, crashAudioUrl });
+        toast('Audio URLs saved & synced live!', 'success');
+        renderAdminAudioSection();
       }
 
       function renderAdminUpiSection(isBackgroundPoll) {
@@ -5174,16 +5624,13 @@
           renderSupportTickets();
         });
 
-        // Auto-unmute video on the user's very first interaction anywhere on the page
+        // Auto-unmute dual-track Sound Engine on the user's very first interaction anywhere on the page
         const onFirstInteraction = (e) => {
           if (e.target && e.target.closest && e.target.closest('#muteToggleBtn')) return;
           if (!userHasInteracted) {
             unlockVideoAudio();
-          } else if (!userExplicitlyMuted) {
-            const v = document.getElementById('gameVideo');
-            if (v && v.muted && v.src && roundState !== 'CRASHED') {
-              unlockVideoAudio();
-            }
+          } else if (!userExplicitlyMuted && audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
           }
         };
         ['click', 'pointerdown', 'touchstart', 'keydown'].forEach(evtName => {
@@ -5192,23 +5639,18 @@
 
         document.getElementById('muteToggleBtn').addEventListener('click', (e) => {
           e.stopPropagation();
-          const v = document.getElementById('gameVideo');
-          if (!v) return;
           userHasInteracted = true;
-          if (v.muted) {
+          if (userExplicitlyMuted) {
             userExplicitlyMuted = false;
-            v.muted = false;
-            v.volume = 1.0;
-            v.removeAttribute('muted');
-            if (roundState !== 'CRASHED' && v.src) {
-              const p = v.play();
-              if (p && p.catch) p.catch(() => {});
+            ensureAudioContext();
+            if (roundState !== 'CRASHED') {
+              startTrack1Flying(false);
             }
           } else {
             userExplicitlyMuted = true;
-            v.muted = true;
+            stopAllGameAudio();
           }
-          updateSoundToggleUI(v.muted);
+          updateSoundToggleUI();
         });
 
         // Wallet events
@@ -5223,7 +5665,11 @@
         document.getElementById('depositForm').addEventListener('submit', handleDepositSubmit);
         document.getElementById('withdrawMaxBtn').addEventListener('click', () => {
           const u = getCurrentUser();
-          if (u) document.getElementById('withdrawAmount').value = u.balance;
+          if (!u) return;
+          const usedToday = getTodayWithdrawnTotal(u.mobile);
+          const leftToday = Math.max(0, Number((WITHDRAW_DAILY_MAX - usedToday).toFixed(2)));
+          const maxAllowed = Math.max(0, Math.min(Number(u.balance) || 0, WITHDRAW_MAX, leftToday));
+          document.getElementById('withdrawAmount').value = Math.floor(maxAllowed);
         });
         document.getElementById('withdrawForm').addEventListener('submit', handleWithdrawSubmit);
 
@@ -5367,6 +5813,53 @@
           }
         });
 
+        // Admin Dual-Track Audio Manager
+        document.getElementById('adminAudioForm').addEventListener('submit', handleAdminAudioSubmit);
+        document.getElementById('resetAudioSynthBtn').addEventListener('click', () => {
+          saveSoundConfig({ flyingAudioUrl: '', crashAudioUrl: '' });
+          document.getElementById('adminFlyingAudioUrl').value = '';
+          document.getElementById('adminCrashAudioUrl').value = '';
+          toast('Reset to built-in Web Audio API synth!', 'info');
+        });
+        document.getElementById('testFlyingAudioBtn').addEventListener('click', () => {
+          userHasInteracted = true;
+          userExplicitlyMuted = false;
+          ensureAudioContext();
+          const url = (document.getElementById('adminFlyingAudioUrl').value || '').trim();
+          const flyEl = document.getElementById('flyingAudioEl');
+          stopAllGameAudio();
+          if (url && flyEl) {
+            flyEl.src = url;
+            flyEl.volume = 0.85;
+            flyEl.muted = false;
+            const p = flyEl.play();
+            if (p && p.catch) p.catch(() => startSynthEngineHum());
+          } else {
+            startSynthEngineHum();
+          }
+          setTimeout(() => stopTrack1Flying(), 2500);
+          toast('Previewing Runway/Flying track (2.5s)...', 'info');
+        });
+        document.getElementById('testCrashAudioBtn').addEventListener('click', () => {
+          userHasInteracted = true;
+          userExplicitlyMuted = false;
+          ensureAudioContext();
+          const url = (document.getElementById('adminCrashAudioUrl').value || '').trim();
+          const crashEl = document.getElementById('crashAudioEl');
+          stopAllGameAudio();
+          if (url && crashEl) {
+            crashEl.src = url;
+            crashEl.currentTime = 0;
+            crashEl.volume = 0.95;
+            crashEl.muted = false;
+            const p = crashEl.play();
+            if (p && p.catch) p.catch(() => playSynthCrashBoom());
+          } else {
+            playSynthCrashBoom();
+          }
+          toast('Previewing Crash sound effect!', 'info');
+        });
+
         // Admin UPI settings
         document.getElementById('adminUpiForm').addEventListener('submit', handleAdminUpiSubmit);
         document.getElementById('clearCustomQrBtn').addEventListener('click', () => {
@@ -5437,6 +5930,9 @@
           if (e.key === KEYS.activeVideoId || e.key === KEYS.videos) {
             loadActiveVideoSource();
           }
+          if (e.key === KEYS.soundConfig) {
+            syncSoundSources(getSoundConfig());
+          }
           refreshAllUserUI();
         });
       }
@@ -5450,6 +5946,7 @@
       /* ================= BOOT ================= */
       initDatabase();
       setupVideoListeners();
+      setupAudioElementListeners();
       bindEvents();
       detectRoute();
       startCloudSyncPolling();
