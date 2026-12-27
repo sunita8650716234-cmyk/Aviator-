@@ -2617,23 +2617,23 @@
             <div class="card-header">
               <div>
                 <h3 class="card-title">Game Sound Engine (Dual-Track Audio)</h3>
-                <div class="card-subtitle">Synced live via Google Sheet API. Leave blank to use built-in Web Audio synth.</div>
+                <div class="card-subtitle">Synced live via Google Sheet API. Leave blank to stay completely silent during that phase.</div>
               </div>
             </div>
             <form id="adminAudioForm" novalidate>
               <div class="field">
                 <label for="adminFlyingAudioUrl">Runway &amp; Flying Music URL (.mp3)</label>
                 <input id="adminFlyingAudioUrl" class="input" type="url" placeholder="https://.../runway-flying-loop.mp3" />
-                <span class="form-note">Loops continuously during Betting/Runway &amp; active Flight until crash.</span>
+                <span class="form-note">Loops continuously during Betting/Runway &amp; active Flight until crash. Silent if empty.</span>
               </div>
               <div class="field">
                 <label for="adminCrashAudioUrl">Crash Sound URL (.mp3)</label>
                 <input id="adminCrashAudioUrl" class="input" type="url" placeholder="https://.../crash-boom.mp3" />
-                <span class="form-note">Stops Track 1 instantly at FLEW AWAY! and plays once on crash.</span>
+                <span class="form-note">Stops Track 1 instantly at FLEW AWAY! and plays once on crash. Silent if empty.</span>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
                 <button type="submit" class="btn-primary btn-green" style="flex:1;min-width:150px;">Save &amp; Sync Audio URLs</button>
-                <button type="button" id="resetAudioSynthBtn" class="btn-sm btn-dark" style="min-height:48px;padding:0 14px;">Use Built-In Synth</button>
+                <button type="button" id="clearAudioUrlsBtn" class="btn-sm btn-dark" style="min-height:48px;padding:0 14px;">Clear Audio URLs</button>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <button type="button" id="testFlyingAudioBtn" class="btn-sm btn-yellow" style="flex:1;min-height:38px;">Test Runway/Flying</button>
@@ -2817,13 +2817,9 @@
       let videoUsingFallbackClock = true;
       let userHasInteracted = false;
       let userExplicitlyMuted = false;
-      // Dual-Track Sound Engine Runtime State
-      let audioCtx = null;
-      let synthEngineNodes = null;
+      // Dual-Track Custom Audio Runtime State (Admin URLs only; silent when empty)
       let loadedFlyingAudioUrl = '';
       let loadedCrashAudioUrl = '';
-      let flyingAudioFailed = false;
-      let crashAudioFailed = false;
       let lastFrameTs = 0;
       let virtualClock = 0;
       let crashHoldTimer = null;
@@ -4092,23 +4088,7 @@
         }
       }
 
-      /* ================= DUAL-TRACK GAME SOUND ENGINE ================= */
-      function ensureAudioContext() {
-        try {
-          if (!audioCtx) {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (!AudioCtx) return null;
-            audioCtx = new AudioCtx();
-          }
-          if (audioCtx.state === 'suspended') {
-            audioCtx.resume().catch(() => {});
-          }
-          return audioCtx;
-        } catch (e) {
-          return null;
-        }
-      }
-
+      /* ================= DUAL-TRACK CUSTOM AUDIO (ADMIN URLs ONLY) ================= */
       function syncSoundSources(cfg) {
         const sc = cfg || getSoundConfig();
         const flyEl = document.getElementById('flyingAudioEl');
@@ -4119,206 +4099,33 @@
         // Only reload Track 1 if URL actually changed (never interrupt looping playback on poll)
         if (nextFly !== loadedFlyingAudioUrl) {
           loadedFlyingAudioUrl = nextFly;
-          flyingAudioFailed = false;
           if (flyEl) {
             if (nextFly) {
               flyEl.src = nextFly;
               flyEl.load();
               if (userHasInteracted && !userExplicitlyMuted && !isAdminRoute && roundState !== 'CRASHED') {
-                stopSynthEngineHum();
                 flyEl.volume = 0.85;
                 flyEl.muted = false;
                 const p = flyEl.play();
-                if (p && p.catch) {
-                  p.catch(() => {
-                    flyingAudioFailed = true;
-                    startSynthEngineHum();
-                  });
-                }
+                if (p && p.catch) p.catch(() => {});
               }
             } else {
-              try { flyEl.pause(); flyEl.removeAttribute('src'); flyEl.load(); } catch (e) {}
-              if (userHasInteracted && !userExplicitlyMuted && !isAdminRoute && roundState !== 'CRASHED') {
-                startSynthEngineHum();
-              }
+              try { flyEl.pause(); flyEl.currentTime = 0; flyEl.removeAttribute('src'); flyEl.load(); } catch (e) {}
             }
           }
         }
 
         if (nextCrash !== loadedCrashAudioUrl) {
           loadedCrashAudioUrl = nextCrash;
-          crashAudioFailed = false;
           if (crashEl) {
             if (nextCrash) {
               crashEl.src = nextCrash;
               crashEl.load();
             } else {
-              try { crashEl.pause(); crashEl.removeAttribute('src'); crashEl.load(); } catch (e) {}
+              try { crashEl.pause(); crashEl.currentTime = 0; crashEl.removeAttribute('src'); crashEl.load(); } catch (e) {}
             }
           }
         }
-      }
-
-      function startSynthEngineHum() {
-        if (!userHasInteracted || userExplicitlyMuted) return;
-        const ctx = ensureAudioContext();
-        if (!ctx || synthEngineNodes) return;
-        try {
-          const master = ctx.createGain();
-          master.gain.setValueAtTime(0.0001, ctx.currentTime);
-          master.gain.exponentialRampToValueAtTime(0.11, ctx.currentTime + 0.18);
-          master.connect(ctx.destination);
-
-          // Low rumble oscillator (propeller/engine body)
-          const osc1 = ctx.createOscillator();
-          osc1.type = 'sawtooth';
-          osc1.frequency.setValueAtTime(58, ctx.currentTime);
-
-          // Harmonic turbine oscillator
-          const osc2 = ctx.createOscillator();
-          osc2.type = 'triangle';
-          osc2.frequency.setValueAtTime(116, ctx.currentTime);
-
-          const filter = ctx.createBiquadFilter();
-          filter.type = 'lowpass';
-          filter.frequency.setValueAtTime(240, ctx.currentTime);
-          filter.Q.setValueAtTime(2.2, ctx.currentTime);
-
-          const osc1Gain = ctx.createGain();
-          osc1Gain.gain.value = 0.55;
-          const osc2Gain = ctx.createGain();
-          osc2Gain.gain.value = 0.3;
-
-          osc1.connect(osc1Gain);
-          osc2.connect(osc2Gain);
-          osc1Gain.connect(filter);
-          osc2Gain.connect(filter);
-          filter.connect(master);
-
-          // Subtle soft wind/jet hiss
-          const bufLen = ctx.sampleRate * 2;
-          const noiseBuf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
-          const data = noiseBuf.getChannelData(0);
-          for (let i = 0; i < bufLen; i++) data[i] = Math.random() * 2 - 1;
-          const noise = ctx.createBufferSource();
-          noise.buffer = noiseBuf;
-          noise.loop = true;
-
-          const noiseFilter = ctx.createBiquadFilter();
-          noiseFilter.type = 'bandpass';
-          noiseFilter.frequency.setValueAtTime(420, ctx.currentTime);
-          noiseFilter.Q.value = 0.9;
-
-          const noiseGain = ctx.createGain();
-          noiseGain.gain.value = 0.14;
-
-          noise.connect(noiseFilter);
-          noiseFilter.connect(noiseGain);
-          noiseGain.connect(master);
-
-          osc1.start();
-          osc2.start();
-          noise.start();
-
-          synthEngineNodes = { master, osc1, osc2, filter, noise, noiseFilter };
-        } catch (e) {
-          synthEngineNodes = null;
-        }
-      }
-
-      function updateSynthEnginePitch() {
-        if (!synthEngineNodes || !audioCtx) return;
-        const now = audioCtx.currentTime;
-        const isFlying = roundState === 'FLYING';
-        const climb = isFlying ? Math.min(1.6, Math.max(0, Math.log(Math.max(1, currentMultiplier)) * 0.65)) : 0;
-        const baseFreq = isFlying ? 72 + climb * 78 : 54 + Math.sin(performance.now() * 0.004) * 3;
-        const cutoff = isFlying ? 320 + climb * 520 : 210;
-        try {
-          synthEngineNodes.osc1.frequency.setTargetAtTime(baseFreq, now, 0.08);
-          synthEngineNodes.osc2.frequency.setTargetAtTime(baseFreq * 2.02, now, 0.08);
-          synthEngineNodes.filter.frequency.setTargetAtTime(cutoff, now, 0.1);
-          synthEngineNodes.noiseFilter.frequency.setTargetAtTime(isFlying ? 520 + climb * 650 : 340, now, 0.1);
-        } catch (e) {}
-      }
-
-      function stopSynthEngineHum() {
-        if (!synthEngineNodes) return;
-        const nodes = synthEngineNodes;
-        synthEngineNodes = null;
-        try {
-          if (audioCtx) {
-            const now = audioCtx.currentTime;
-            nodes.master.gain.cancelScheduledValues(now);
-            nodes.master.gain.setTargetAtTime(0.0001, now, 0.03);
-          }
-          setTimeout(() => {
-            try { nodes.osc1.stop(); } catch (e) {}
-            try { nodes.osc2.stop(); } catch (e) {}
-            try { nodes.noise.stop(); } catch (e) {}
-            try { nodes.master.disconnect(); } catch (e) {}
-          }, 120);
-        } catch (e) {}
-      }
-
-      function playSynthCrashBoom() {
-        if (!userHasInteracted || userExplicitlyMuted) return;
-        const ctx = ensureAudioContext();
-        if (!ctx) return;
-        try {
-          const now = ctx.currentTime;
-          // Punchy sub-bass boom drop
-          const sub = ctx.createOscillator();
-          sub.type = 'sine';
-          sub.frequency.setValueAtTime(145, now);
-          sub.frequency.exponentialRampToValueAtTime(32, now + 0.55);
-
-          const subGain = ctx.createGain();
-          subGain.gain.setValueAtTime(0.55, now);
-          subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
-
-          sub.connect(subGain);
-          subGain.connect(ctx.destination);
-          sub.start(now);
-          sub.stop(now + 0.7);
-
-          // Filtered noise explosion burst
-          const dur = 0.75;
-          const bufLen = Math.floor(ctx.sampleRate * dur);
-          const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
-          const data = buf.getChannelData(0);
-          for (let i = 0; i < bufLen; i++) {
-            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufLen, 1.35);
-          }
-          const src = ctx.createBufferSource();
-          src.buffer = buf;
-
-          const filt = ctx.createBiquadFilter();
-          filt.type = 'lowpass';
-          filt.frequency.setValueAtTime(1800, now);
-          filt.frequency.exponentialRampToValueAtTime(160, now + dur);
-
-          const nGain = ctx.createGain();
-          nGain.gain.setValueAtTime(0.45, now);
-          nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-
-          src.connect(filt);
-          filt.connect(nGain);
-          nGain.connect(ctx.destination);
-          src.start(now);
-
-          // Crisp fly-away swoosh descending chime
-          const whoosh = ctx.createOscillator();
-          whoosh.type = 'sawtooth';
-          whoosh.frequency.setValueAtTime(420, now);
-          whoosh.frequency.exponentialRampToValueAtTime(95, now + 0.35);
-          const wGain = ctx.createGain();
-          wGain.gain.setValueAtTime(0.08, now);
-          wGain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
-          whoosh.connect(wGain);
-          wGain.connect(ctx.destination);
-          whoosh.start(now);
-          whoosh.stop(now + 0.4);
-        } catch (e) {}
       }
 
       function stopTrack1Flying() {
@@ -4326,7 +4133,6 @@
         if (flyEl) {
           try { flyEl.pause(); flyEl.currentTime = 0; } catch (e) {}
         }
-        stopSynthEngineHum();
       }
 
       function stopTrack2Crash() {
@@ -4342,33 +4148,22 @@
         const sc = getSoundConfig();
         const flyEl = document.getElementById('flyingAudioEl');
         const url = (sc.flyingAudioUrl || '').trim();
-        if (url && flyEl && !flyingAudioFailed) {
-          if (flyEl.getAttribute('src') !== url) {
-            loadedFlyingAudioUrl = url;
-            flyEl.src = url;
-          }
-          stopSynthEngineHum();
-          try {
-            if (forceRestart) flyEl.currentTime = 0;
-            flyEl.volume = 0.85;
-            flyEl.muted = false;
-            const p = flyEl.play();
-            if (p && p.catch) {
-              p.catch(() => {
-                flyingAudioFailed = true;
-                startSynthEngineHum();
-              });
-            }
-          } catch (e) {
-            flyingAudioFailed = true;
-            startSynthEngineHum();
-          }
-        } else {
-          if (flyEl) {
-            try { flyEl.pause(); } catch (e) {}
-          }
-          startSynthEngineHum();
+        if (!url || !flyEl) {
+          // Remain completely silent if no Admin flyingAudioUrl is set
+          stopTrack1Flying();
+          return;
         }
+        if (flyEl.getAttribute('src') !== url) {
+          loadedFlyingAudioUrl = url;
+          flyEl.src = url;
+        }
+        try {
+          if (forceRestart) flyEl.currentTime = 0;
+          flyEl.volume = 0.85;
+          flyEl.muted = false;
+          const p = flyEl.play();
+          if (p && p.catch) p.catch(() => {});
+        } catch (e) {}
       }
 
       function playTrack2Crash() {
@@ -4377,29 +4172,21 @@
         const sc = getSoundConfig();
         const crashEl = document.getElementById('crashAudioEl');
         const url = (sc.crashAudioUrl || '').trim();
-        if (url && crashEl && !crashAudioFailed) {
-          if (crashEl.getAttribute('src') !== url) {
-            loadedCrashAudioUrl = url;
-            crashEl.src = url;
-          }
-          try {
-            crashEl.currentTime = 0;
-            crashEl.volume = 0.95;
-            crashEl.muted = false;
-            const p = crashEl.play();
-            if (p && p.catch) {
-              p.catch(() => {
-                crashAudioFailed = true;
-                playSynthCrashBoom();
-              });
-            }
-          } catch (e) {
-            crashAudioFailed = true;
-            playSynthCrashBoom();
-          }
-        } else {
-          playSynthCrashBoom();
+        if (!url || !crashEl) {
+          // Remain completely silent if no Admin crashAudioUrl is set
+          return;
         }
+        if (crashEl.getAttribute('src') !== url) {
+          loadedCrashAudioUrl = url;
+          crashEl.src = url;
+        }
+        try {
+          crashEl.currentTime = 0;
+          crashEl.volume = 0.95;
+          crashEl.muted = false;
+          const p = crashEl.play();
+          if (p && p.catch) p.catch(() => {});
+        } catch (e) {}
       }
 
       function stopAllGameAudio() {
@@ -4408,25 +4195,6 @@
       }
 
       function setupAudioElementListeners() {
-        const flyEl = document.getElementById('flyingAudioEl');
-        const crashEl = document.getElementById('crashAudioEl');
-        if (flyEl) {
-          flyEl.addEventListener('error', () => {
-            if (loadedFlyingAudioUrl) {
-              flyingAudioFailed = true;
-              if (userHasInteracted && !userExplicitlyMuted && !isAdminRoute && roundState !== 'CRASHED') {
-                startSynthEngineHum();
-              }
-            }
-          });
-        }
-        if (crashEl) {
-          crashEl.addEventListener('error', () => {
-            if (loadedCrashAudioUrl) {
-              crashAudioFailed = true;
-            }
-          });
-        }
         syncSoundSources(getSoundConfig());
       }
 
@@ -4434,13 +4202,11 @@
         if (!videoEl) return;
         try {
           if (restart) videoEl.currentTime = 0;
-          // Keep background video muted when dual-track Game Sound Engine drives audio
+          // Keep background video muted; only Admin-configured custom audio URLs play
           videoEl.muted = true;
           updateSoundToggleUI();
           const p = videoEl.play();
-          if (p && p.catch) {
-            p.catch(() => {});
-          }
+          if (p && p.catch) p.catch(() => {});
         } catch (e) {}
       }
 
@@ -4450,7 +4216,6 @@
           updateSoundToggleUI();
           return;
         }
-        ensureAudioContext();
         const v = document.getElementById('gameVideo');
         if (v) {
           v.muted = true;
@@ -4669,7 +4434,6 @@
         }
 
         updateGameHUD();
-        updateSynthEnginePitch();
         updateLiveFeedProgress();
         // Independent Auto Cash Out trigger per panel when in Auto mode
         betPanels.forEach((p, idx) => {
@@ -5624,13 +5388,11 @@
           renderSupportTickets();
         });
 
-        // Auto-unmute dual-track Sound Engine on the user's very first interaction anywhere on the page
+        // Auto-unmute custom Admin audio tracks on the user's very first interaction anywhere on the page
         const onFirstInteraction = (e) => {
           if (e.target && e.target.closest && e.target.closest('#muteToggleBtn')) return;
           if (!userHasInteracted) {
             unlockVideoAudio();
-          } else if (!userExplicitlyMuted && audioCtx && audioCtx.state === 'suspended') {
-            audioCtx.resume().catch(() => {});
           }
         };
         ['click', 'pointerdown', 'touchstart', 'keydown'].forEach(evtName => {
@@ -5642,7 +5404,6 @@
           userHasInteracted = true;
           if (userExplicitlyMuted) {
             userExplicitlyMuted = false;
-            ensureAudioContext();
             if (roundState !== 'CRASHED') {
               startTrack1Flying(false);
             }
@@ -5813,51 +5574,54 @@
           }
         });
 
-        // Admin Dual-Track Audio Manager
+        // Admin Dual-Track Audio Manager (Custom URLs only; completely silent when empty)
         document.getElementById('adminAudioForm').addEventListener('submit', handleAdminAudioSubmit);
-        document.getElementById('resetAudioSynthBtn').addEventListener('click', () => {
+        document.getElementById('clearAudioUrlsBtn').addEventListener('click', () => {
           saveSoundConfig({ flyingAudioUrl: '', crashAudioUrl: '' });
           document.getElementById('adminFlyingAudioUrl').value = '';
           document.getElementById('adminCrashAudioUrl').value = '';
-          toast('Reset to built-in Web Audio API synth!', 'info');
+          stopAllGameAudio();
+          toast('Audio URLs cleared — game audio is now silent.', 'info');
         });
         document.getElementById('testFlyingAudioBtn').addEventListener('click', () => {
+          const url = (document.getElementById('adminFlyingAudioUrl').value || '').trim();
+          if (!url) {
+            toast('Enter a Runway & Flying audio URL first to preview.', 'warning');
+            return;
+          }
           userHasInteracted = true;
           userExplicitlyMuted = false;
-          ensureAudioContext();
-          const url = (document.getElementById('adminFlyingAudioUrl').value || '').trim();
           const flyEl = document.getElementById('flyingAudioEl');
           stopAllGameAudio();
-          if (url && flyEl) {
+          if (flyEl) {
             flyEl.src = url;
             flyEl.volume = 0.85;
             flyEl.muted = false;
             const p = flyEl.play();
-            if (p && p.catch) p.catch(() => startSynthEngineHum());
-          } else {
-            startSynthEngineHum();
+            if (p && p.catch) p.catch(() => toast('Could not play that audio URL.', 'error'));
+            setTimeout(() => stopTrack1Flying(), 2500);
+            toast('Previewing Runway/Flying audio (2.5s)...', 'info');
           }
-          setTimeout(() => stopTrack1Flying(), 2500);
-          toast('Previewing Runway/Flying track (2.5s)...', 'info');
         });
         document.getElementById('testCrashAudioBtn').addEventListener('click', () => {
+          const url = (document.getElementById('adminCrashAudioUrl').value || '').trim();
+          if (!url) {
+            toast('Enter a Crash audio URL first to preview.', 'warning');
+            return;
+          }
           userHasInteracted = true;
           userExplicitlyMuted = false;
-          ensureAudioContext();
-          const url = (document.getElementById('adminCrashAudioUrl').value || '').trim();
           const crashEl = document.getElementById('crashAudioEl');
           stopAllGameAudio();
-          if (url && crashEl) {
+          if (crashEl) {
             crashEl.src = url;
             crashEl.currentTime = 0;
             crashEl.volume = 0.95;
             crashEl.muted = false;
             const p = crashEl.play();
-            if (p && p.catch) p.catch(() => playSynthCrashBoom());
-          } else {
-            playSynthCrashBoom();
+            if (p && p.catch) p.catch(() => toast('Could not play that audio URL.', 'error'));
+            toast('Previewing Crash sound effect!', 'info');
           }
-          toast('Previewing Crash sound effect!', 'info');
         });
 
         // Admin UPI settings
