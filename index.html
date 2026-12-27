@@ -2167,13 +2167,13 @@
           </button>
         </div>
 
-        <!-- Deposit Section -->
+                <!-- Deposit Section -->
         <div id="depositSection" class="wallet-two-col">
           <div class="card">
             <div class="card-header">
               <div>
                 <h3 class="card-title">Add Money via UPI QR</h3>
-                <div class="card-subtitle">Pay via any UPI app and enter the 12-digit UTR</div>
+                <div class="card-subtitle">Min: ₹200 | Max: ₹1,000 • Enter 12-digit UTR</div>
               </div>
             </div>
 
@@ -2186,15 +2186,15 @@
 
             <form id="depositForm" novalidate>
               <div class="field">
-                <label for="depositAmount">Deposit Amount (Points / ₹)</label>
-                <input id="depositAmount" class="input tabular" type="number" min="1" step="any" placeholder="Enter amount (e.g. 500)" required />
+                <label for="depositAmount">Deposit Amount (Min ₹200 – Max ₹1,000)</label>
+                <input id="depositAmount" class="input tabular" type="number" min="200" max="1000" step="any" placeholder="Enter ₹200 to ₹1,000" required />
               </div>
               <div class="chip-row">
-                <button type="button" class="quick-chip" data-dep="100" style="padding:0 12px;">+100</button>
+                <button type="button" class="quick-chip" data-dep="200" style="padding:0 12px;">+200</button>
+                <button type="button" class="quick-chip" data-dep="300" style="padding:0 12px;">+300</button>
                 <button type="button" class="quick-chip" data-dep="500" style="padding:0 12px;">+500</button>
+                <button type="button" class="quick-chip" data-dep="800" style="padding:0 12px;">+800</button>
                 <button type="button" class="quick-chip" data-dep="1000" style="padding:0 12px;">+1000</button>
-                <button type="button" class="quick-chip" data-dep="2000" style="padding:0 12px;">+2000</button>
-                <button type="button" class="quick-chip" data-dep="5000" style="padding:0 12px;">+5000</button>
               </div>
               <div class="field">
                 <label for="depositUtr">12-Digit UTR Number</label>
@@ -2218,18 +2218,18 @@
             <div class="card-header">
               <div>
                 <h3 class="card-title">Cash Out Points</h3>
-                <div class="card-subtitle">Amount is deducted immediately and queued for payout</div>
+                <div class="card-subtitle">Single: ₹500–₹1,000 | Daily Limit: ₹1,500</div>
               </div>
             </div>
 
             <form id="withdrawForm" novalidate>
               <div class="field">
-                <label for="withdrawAmount">Withdrawal Amount (Points / ₹)</label>
+                <label for="withdrawAmount">Withdrawal Amount (₹500 – ₹1,000)</label>
                 <div class="field-input-wrap">
-                  <input id="withdrawAmount" class="input tabular" type="number" min="1" step="any" placeholder="Enter withdrawal amount" required style="padding-right:74px;" />
+                  <input id="withdrawAmount" class="input tabular" type="number" min="500" max="1000" step="any" placeholder="Enter ₹500 to ₹1,000" required style="padding-right:74px;" />
                   <button type="button" id="withdrawMaxBtn" class="btn-sm btn-dark" style="position:absolute;right:6px;min-height:34px;">Max</button>
                 </div>
-                <span class="form-note">Available balance: <strong id="withdrawAvailBalance" class="tabular" style="color:var(--text-primary);">₹ 0.00</strong></span>
+                <span class="form-note">Available balance: <strong id="withdrawAvailBalance" class="tabular" style="color:var(--text-primary);">₹ 0.00</strong> • Daily limit: <strong style="color:var(--yellow);">₹1,500/day</strong></span>
               </div>
               <div class="field">
                 <label for="withdrawPayout">Your UPI ID / Bank Details</label>
@@ -2245,6 +2245,8 @@
             <div id="userWithdrawalsList"></div>
           </div>
         </div>
+        
+        
       </section>
 
       <!-- TAB 3: REFER & EARN -->
@@ -3831,97 +3833,114 @@
         document.getElementById('withdrawSection').classList.toggle('hidden', isDep);
       }
 
-      function handleDepositSubmit(e) {
-        e.preventDefault();
-        const user = getCurrentUser();
-        if (!user) return;
-        const amt = Number(document.getElementById('depositAmount').value);
-        const utr = document.getElementById('depositUtr').value.replace(/\D/g, '').trim();
-        const errEl = document.getElementById('depositError');
-        errEl.classList.add('hidden');
+          function handleDepositSubmit(e) {
+      e.preventDefault();
+      const user = getCurrentUser();
+      if (!user) return;
+      const amt = Number(document.getElementById('depositAmount').value);
+      const utr = document.getElementById('depositUtr').value.replace(/\D/g, '').trim();
+      const errEl = document.getElementById('depositError');
+      errEl.classList.add('hidden');
 
-        if (!Number.isFinite(amt) || amt <= 0) {
-          errEl.textContent = 'Enter a valid deposit amount greater than 0.';
-          errEl.classList.remove('hidden');
-          return;
-        }
-        if (!/^\d{12}$/.test(utr)) {
-          errEl.textContent = 'Please enter a valid 12-digit UTR number.';
-          errEl.classList.remove('hidden');
-          return;
-        }
-        const deposits = getDeposits();
-        if (deposits.some(d => d.utr === utr)) {
-          errEl.textContent = 'This UTR number has already been submitted.';
-          errEl.classList.remove('hidden');
-          return;
-        }
-
-        deposits.unshift({
-          id: uid('dep'),
-          userId: user.id,
-          userName: user.name,
-          userMobile: user.mobile,
-          amount: Number(amt.toFixed(2)),
-          utr: utr,
-          status: 'PENDING',
-          bonusCredited: false,
-          createdAt: new Date().toISOString(),
-          processedAt: null
-        });
-        saveDeposits(deposits);
-        document.getElementById('depositForm').reset();
-        toast('Deposit request submitted! Awaiting approval.', 'success');
-        renderWalletSection();
+      if (!Number.isFinite(amt) || amt < 200 || amt > 1000) {
+        errEl.textContent = 'Deposit amount must be between ₹200 and ₹1,000.';
+        errEl.classList.remove('hidden');
+        return;
       }
 
-      function handleWithdrawSubmit(e) {
-        e.preventDefault();
-        const user = getCurrentUser();
-        if (!user) return;
-        const amt = Number(document.getElementById('withdrawAmount').value);
-        const payout = document.getElementById('withdrawPayout').value.trim();
-        const errEl = document.getElementById('withdrawError');
-        errEl.classList.add('hidden');
-
-        if (!Number.isFinite(amt) || amt <= 0) {
-          errEl.textContent = 'Enter a valid withdrawal amount greater than 0.';
-          errEl.classList.remove('hidden');
-          return;
-        }
-        if (amt > user.balance) {
-          errEl.textContent = 'Insufficient balance. Maximum available: ₹ ' + fmtMoney(user.balance);
-          errEl.classList.remove('hidden');
-          return;
-        }
-        if (payout.length < 5) {
-          errEl.textContent = 'Please enter your valid UPI ID or bank details.';
-          errEl.classList.remove('hidden');
-          return;
-        }
-
-        // IMMEDIATELY deduct withdrawal amount from user's Wallet balance
-        updateUserRecord(user.mobile, (u) => {
-          u.balance = Number((u.balance - amt).toFixed(2));
-        });
-
-        const wds = getWithdrawals();
-        wds.unshift({
-          id: uid('wd'),
-          userId: user.id,
-          userName: user.name,
-          userMobile: user.mobile,
-          amount: Number(amt.toFixed(2)),
-          payoutDetails: payout,
-          status: 'PENDING',
-          createdAt: new Date().toISOString(),
-          processedAt: null
-        });
-        saveWithdrawals(wds);
-        document.getElementById('withdrawForm').reset();
-        toast('₹ ' + fmtMoney(amt) + ' deducted & withdrawal submitted!', 'success');
-        refreshAllUserUI();
+      if (!/^\d{12}$/.test(utr)) {
+        errEl.textContent = 'Please enter a valid 12-digit UTR number.';
+        errEl.classList.remove('hidden');
+        return;
       }
+
+      const deposits = getDeposits();
+      if (deposits.some(d => d.utr === utr)) {
+        errEl.textContent = 'This UTR number has already been submitted.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      deposits.unshift({
+        id: uid('dep'),
+        userId: user.id,
+        userName: user.name,
+        userMobile: user.mobile,
+        amount: Number(amt.toFixed(2)),
+        utr: utr,
+        status: 'PENDING',
+        bonusCredited: false,
+        createdAt: new Date().toISOString(),
+        processedAt: null
+      });
+      saveDeposits(deposits);
+      document.getElementById('depositForm').reset();
+      toast('Deposit request submitted! Awaiting approval.', 'success');
+      renderWalletSection();
+    }
+
+    function handleWithdrawSubmit(e) {
+      e.preventDefault();
+      const user = getCurrentUser();
+      if (!user) return;
+      const amt = Number(document.getElementById('withdrawAmount').value);
+      const payout = document.getElementById('withdrawPayout').value.trim();
+      const errEl = document.getElementById('withdrawError');
+      errEl.classList.add('hidden');
+
+      if (!Number.isFinite(amt) || amt < 500 || amt > 1000) {
+        errEl.textContent = 'Single withdrawal must be between ₹500 and ₹1,000.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const wds = getWithdrawals();
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const usedToday = wds
+        .filter(w => w.userMobile === user.mobile && w.status !== 'REJECTED' && String(w.createdAt || '').slice(0, 10) === todayStr)
+        .reduce((sum, w) => sum + Number(w.amount || 0), 0);
+
+      if (usedToday + amt > 1500) {
+        const rem = Math.max(0, 1500 - usedToday);
+        errEl.textContent = 'Daily withdrawal limit is ₹1,500. Remaining today: ₹' + rem.toFixed(0) + '.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      if (amt > user.balance) {
+        errEl.textContent = 'Insufficient balance. Maximum available: ₹ ' + fmtMoney(user.balance);
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      if (payout.length < 5) {
+        errEl.textContent = 'Please enter your valid UPI ID or bank details.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      // IMMEDIATELY deduct withdrawal amount from user's Wallet balance
+      updateUserRecord(user.mobile, (u) => {
+        u.balance = Number((u.balance - amt).toFixed(2));
+      });
+
+      wds.unshift({
+        id: uid('wd'),
+        userId: user.id,
+        userName: user.name,
+        userMobile: user.mobile,
+        amount: Number(amt.toFixed(2)),
+        payoutDetails: payout,
+        status: 'PENDING',
+        createdAt: new Date().toISOString(),
+        processedAt: null
+      });
+      saveWithdrawals(wds);
+      document.getElementById('withdrawForm').reset();
+      toast('₹ ' + fmtMoney(amt) + ' deducted & withdrawal submitted!', 'success');
+      refreshAllUserUI();
+          }
+          
 
       /* ================= VIDEO-SYNC GAMEPLAY ENGINE ================= */
       async function loadActiveVideoSource() {
