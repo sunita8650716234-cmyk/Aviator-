@@ -693,6 +693,52 @@
       display: flex;
       align-items: center;
       gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .vip-countdown-banner {
+      background: rgba(14, 14, 16, 0.86);
+      border: 1px solid rgba(74, 222, 128, 0.55);
+      color: #4ADE80;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      padding: 4px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      backdrop-filter: blur(6px);
+    }
+
+    .sched-status-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 12px 14px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      font-weight: 700;
+      background: rgba(40, 167, 69, 0.16);
+      border: 1px solid rgba(74, 222, 128, 0.45);
+      color: #4ADE80;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sched-status-box.idle {
+      background: rgba(255, 255, 255, 0.04);
+      border-color: rgba(255, 255, 255, 0.12);
+      color: var(--text-secondary);
+    }
+
+    .instant-override-box {
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 214, 0, 0.25);
     }
 
 
@@ -1968,6 +2014,7 @@
             <div class="video-hud-top">
               <div id="phaseBadge" class="phase-badge phase-open">BETTING OPEN (4s)</div>
               <div class="video-top-right">
+                <div id="vipCountdownBanner" class="vip-countdown-banner hidden">VIP FLIGHT</div>
                 <button type="button" id="muteToggleBtn" class="video-icon-btn" aria-label="Toggle game sound">
                   <span id="muteToggleLabel">🔇 Tap for Sound</span>
                 </button>
@@ -2508,7 +2555,7 @@
       <!-- 5 Clean Admin Tabs -->
       <div class="admin-tabs" role="tablist">
         <button type="button" class="admin-tab-btn active" data-admin-tab="bonus">1. Bonus Sender</button>
-        <button type="button" class="admin-tab-btn" data-admin-tab="video">2. Video &amp; Crash</button>
+        <button type="button" class="admin-tab-btn" data-admin-tab="video">2. Flight Controller</button>
         <button type="button" class="admin-tab-btn" data-admin-tab="upi">3. UPI &amp; QR</button>
         <button type="button" class="admin-tab-btn" data-admin-tab="payments">4. Deposits &amp; Withdrawals</button>
         <button type="button" class="admin-tab-btn" data-admin-tab="users">5. All Users</button>
@@ -2565,8 +2612,52 @@
         </div>
       </section>
 
-      <!-- ADMIN SECTION 2: VIDEO & AUTO-CRASH TIMESTAMP MANAGER -->
+      <!-- ADMIN SECTION 2: FLIGHT CONTROLLER (SCHEDULED OVERRIDE + VIDEO + AUDIO) -->
       <section id="adminSecVideo" class="admin-grid-2 hidden">
+        <!-- Prominent Top Card: Scheduled VIP Flight Override & Instant Next-Round Override -->
+        <div class="card" style="grid-column:1 / -1;border-color:rgba(74,222,128,0.32);">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Scheduled VIP Flight Override</h3>
+              <div class="card-subtitle">Schedule an exact clock launch time &amp; crash multiplier, or force the very next round immediately. When no schedule is active, continuous random rounds run automatically (1.10x – 20.00x).</div>
+            </div>
+          </div>
+
+          <div id="adminScheduleStatus" class="sched-status-box idle">
+            <span id="adminScheduleStatusText">AUTO RANDOM MODE: Continuous rounds running (1.10x – 20.00x)</span>
+            <button type="button" id="cancelScheduleBtn" class="btn-sm btn-red hidden">Cancel Schedule</button>
+          </div>
+
+          <form id="adminScheduleForm" novalidate>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end;">
+              <div class="field" style="margin-bottom:0;">
+                <label for="adminSchedTime">Scheduled Launch Time (HH:MM)</label>
+                <input id="adminSchedTime" class="input tabular" type="time" required />
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label for="adminSchedMult">Exact Crash Multiplier</label>
+                <input id="adminSchedMult" class="input tabular" type="number" step="0.01" min="1.01" placeholder="e.g. 4.80" required />
+              </div>
+              <button type="submit" class="btn-primary btn-green" style="min-height:46px;">Set Scheduled Flight</button>
+            </div>
+          </form>
+
+          <div class="instant-override-box">
+            <div style="font-size:14px;font-weight:800;color:var(--yellow);margin-bottom:4px;">Instant Next-Round Override</div>
+            <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">Force the very next round to crash at this exact multiplier immediately (synced live across all devices).</div>
+            <div id="adminInstantStatus" class="form-note hidden" style="color:#4ADE80;font-weight:700;margin-bottom:8px;"></div>
+            <form id="adminInstantForm" novalidate>
+              <div style="display:grid;grid-template-columns:minmax(180px,1fr) auto;gap:10px;align-items:end;">
+                <div class="field" style="margin-bottom:0;">
+                  <label for="adminInstantMult">Crash Multiplier (e.g. 4.80)</label>
+                  <input id="adminInstantMult" class="input tabular" type="number" step="0.01" min="1.01" placeholder="e.g. 4.80" required />
+                </div>
+                <button type="submit" id="overrideNextRoundBtn" class="btn-primary btn-yellow" style="min-height:46px;padding:0 18px;white-space:nowrap;">Override Next Round Now</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
         <div class="card">
           <div class="card-header">
             <div>
@@ -2761,7 +2852,8 @@
         history: 'dream_history',
         bets: 'dream_bet_history',
         emergencyCrash: 'dream_emergency_crash',
-        soundConfig: 'dream_sound_config'
+        soundConfig: 'dream_sound_config',
+        flightConfig: 'dream_flight_config'
       };
 
       const API_URL = "https://script.google.com/macros/s/AKfycbyhyk7YdPcKqGcvvpyFeZ3CYD1d9lPHNE8NzfMK-ONcZijt3ebzzNBOkfExD8YGyQQf/exec";
@@ -2804,7 +2896,7 @@
 
       // Game Engine State (2 independent betting panels)
       let roundNumber = 1;
-      let roundState = 'OPEN'; // 'OPEN' | 'FLYING' | 'CRASHED'
+      let roundState = 'OPEN'; // 'OPEN' | 'FLYING' | 'CRASHED' | 'STANDBY'
       const betPanels = [
         { controlMode: 'bet', betState: 'IDLE', activeBetAmount: 0, activeBetWonAmount: 0, betId: null },
         { controlMode: 'bet', betState: 'IDLE', activeBetAmount: 0, activeBetWonAmount: 0, betId: null }
@@ -2812,6 +2904,12 @@
       let currentMultiplier = 1.00;
       let currentRoundTime = 0.0;
       let currentCrashTime = 8.5;
+      let roundTargetCrashMult = 2.40;
+      let activeRoundMode = 'AUTO'; // 'AUTO' | 'SCHEDULED' | 'INSTANT'
+      let lastExecutedScheduledId = null;
+      let lastHandledInstantNonce = null;
+      let pendingInstantOverride = null; // { nonce, crashMult }
+      let standbyTargetTimeMs = 0;
       let currentVideoObj = null;
       let activeVideoBlobUrl = null;
       let videoUsingFallbackClock = true;
@@ -2879,6 +2977,37 @@
         const dt = t - BET_LOCK_SECONDS;
         const m = 1 + 0.18 * dt + 0.045 * dt * dt;
         return Math.max(1.00, Number(m.toFixed(2)));
+      }
+
+      function generateRealisticCrashMult() {
+        const r = Math.random();
+        let val;
+        if (r < 0.24) val = 1.10 + Math.random() * 0.45;
+        else if (r < 0.58) val = 1.55 + Math.random() * 1.25;
+        else if (r < 0.84) val = 2.80 + Math.random() * 3.40;
+        else if (r < 0.96) val = 6.20 + Math.random() * 6.80;
+        else val = 13.00 + Math.random() * 7.00;
+        return Math.min(20.00, Math.max(1.10, Number(val.toFixed(2))));
+      }
+
+      function formatTime12h(hhmm) {
+        if (!hhmm || !/^\d{2}:\d{2}$/.test(hhmm)) return hhmm || '';
+        const parts = hhmm.split(':');
+        let h = Number(parts[0]);
+        const m = parts[1];
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        h = h % 12;
+        if (h === 0) h = 12;
+        return String(h).padStart(2, '0') + ':' + m + ' ' + ampm;
+      }
+
+      function formatCountdownHMS(ms) {
+        const total = Math.max(0, Math.ceil(ms / 1000));
+        const h = Math.floor(total / 3600);
+        const m = Math.floor((total % 3600) / 60);
+        const s = total % 60;
+        if (h > 0) return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+        return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
       }
 
       function toast(message, type) {
@@ -3056,6 +3185,30 @@
         syncSoundSources(next);
         if (!isHydratingFromApi) pushDatabaseToAPI('soundConfig');
       }
+      function getFlightConfig() {
+        const fc = readJSON(KEYS.flightConfig, null);
+        if (fc && typeof fc === 'object') {
+          return {
+            scheduledTime: typeof fc.scheduledTime === 'string' ? fc.scheduledTime : '',
+            scheduledCrashMultiplier: fc.scheduledCrashMultiplier ? Number(fc.scheduledCrashMultiplier) : null,
+            scheduledFlight: (fc.scheduledFlight && typeof fc.scheduledFlight === 'object') ? fc.scheduledFlight : null,
+            instantOverride: (fc.instantOverride && typeof fc.instantOverride === 'object') ? fc.instantOverride : null,
+            updatedAt: fc.updatedAt || ''
+          };
+        }
+        return { scheduledTime: '', scheduledCrashMultiplier: null, scheduledFlight: null, instantOverride: null, updatedAt: '' };
+      }
+      function saveFlightConfig(fc) {
+        const next = {
+          scheduledTime: typeof fc.scheduledTime === 'string' ? fc.scheduledTime : '',
+          scheduledCrashMultiplier: fc.scheduledCrashMultiplier ? Number(fc.scheduledCrashMultiplier) : null,
+          scheduledFlight: (fc.scheduledFlight && typeof fc.scheduledFlight === 'object') ? fc.scheduledFlight : null,
+          instantOverride: (fc.instantOverride && typeof fc.instantOverride === 'object') ? fc.instantOverride : null,
+          updatedAt: new Date().toISOString()
+        };
+        writeJSON(KEYS.flightConfig, next);
+        if (!isHydratingFromApi) pushDatabaseToAPI('flightConfig');
+      }
 
       /* ================= GOOGLE APPS SCRIPT LIVE CLOUD SYNC ================= */
       function setAdminSyncBadge(state, label) {
@@ -3122,6 +3275,9 @@
           multiplierHistory: getHistory(),
           betHistory: getBets().slice(0, 100),
           soundConfig: getSoundConfig(),
+          scheduledTime: getFlightConfig().scheduledTime || '',
+          scheduledCrashMultiplier: getFlightConfig().scheduledCrashMultiplier || null,
+          flightConfig: getFlightConfig(),
           emergencyCrashNonce: localStorage.getItem(KEYS.emergencyCrash) || ''
         };
       }
@@ -3197,6 +3353,33 @@
             };
             writeJSON(KEYS.soundConfig, sc);
             syncSoundSources(sc);
+          }
+
+          if (data.flightConfig && typeof data.flightConfig === 'object') {
+            const rawFc = data.flightConfig;
+            const schedObj = (rawFc.scheduledFlight && typeof rawFc.scheduledFlight === 'object') ? rawFc.scheduledFlight : null;
+            const instObj = (rawFc.instantOverride && typeof rawFc.instantOverride === 'object') ? rawFc.instantOverride : null;
+            const fc = {
+              scheduledTime: typeof rawFc.scheduledTime === 'string' ? rawFc.scheduledTime : (typeof data.scheduledTime === 'string' ? data.scheduledTime : ''),
+              scheduledCrashMultiplier: rawFc.scheduledCrashMultiplier ? Number(rawFc.scheduledCrashMultiplier) : (data.scheduledCrashMultiplier ? Number(data.scheduledCrashMultiplier) : null),
+              scheduledFlight: schedObj,
+              instantOverride: instObj,
+              updatedAt: rawFc.updatedAt || ''
+            };
+            writeJSON(KEYS.flightConfig, fc);
+
+            if (fc.instantOverride && fc.instantOverride.nonce) {
+              const inNonce = String(fc.instantOverride.nonce);
+              const ageMs = Date.now() - Number(inNonce);
+              const isFresh = !Number.isFinite(ageMs) || ageMs < 5 * 60 * 1000;
+              if (inNonce !== lastHandledInstantNonce && isFresh) {
+                lastHandledInstantNonce = inNonce;
+                const targetMult = Math.max(1.01, Number(fc.instantOverride.crashMult) || 4.80);
+                if (!isAdminRoute && getCurrentUser()) {
+                  queueInstantOverride(inNonce, targetMult);
+                }
+              }
+            }
           }
 
           if (data.emergencyCrashNonce) {
@@ -4258,8 +4441,8 @@
           }
         });
         videoEl.addEventListener('ended', () => {
-          // If clip is shorter than crashTime, keep round clock running smoothly via fallback clock
-          if (roundState !== 'CRASHED' && currentRoundTime < currentCrashTime) {
+          // If clip is shorter than target crash multiplier, keep round clock running smoothly via fallback clock
+          if (roundState !== 'CRASHED' && roundState !== 'STANDBY' && currentMultiplier < roundTargetCrashMult) {
             videoUsingFallbackClock = true;
             virtualClock = currentRoundTime;
           }
@@ -4299,12 +4482,137 @@
         stopAllGameAudio();
       }
 
+      function queueInstantOverride(nonce, targetCrashMult) {
+        const cleanMult = Math.max(1.01, Number(Number(targetCrashMult).toFixed(2)) || 4.80);
+        if (roundState === 'OPEN' && betPanels.every(p => p.betState === 'IDLE')) {
+          roundTargetCrashMult = cleanMult;
+          activeRoundMode = 'INSTANT';
+          pendingInstantOverride = null;
+        } else {
+          pendingInstantOverride = { nonce: String(nonce), crashMult: cleanMult };
+        }
+      }
+
+      function refundActivePanelBets() {
+        const user = getCurrentUser();
+        let refundedTotal = 0;
+        const bets = getBets();
+        let betsChanged = false;
+        betPanels.forEach(p => {
+          if (p.betState === 'BET_PLACED' && p.activeBetAmount > 0) {
+            refundedTotal += p.activeBetAmount;
+            if (p.betId) {
+              const b = bets.find(x => x.id === p.betId);
+              if (b) {
+                b.status = 'REFUNDED';
+                b.multiplier = 1.00;
+                b.payout = p.activeBetAmount;
+                betsChanged = true;
+              }
+            }
+          }
+          p.betState = 'IDLE';
+          p.activeBetAmount = 0;
+          p.activeBetWonAmount = 0;
+          p.betId = null;
+        });
+        if (refundedTotal > 0 && user) {
+          updateUserRecord(user.mobile, (u) => {
+            u.balance = Number((u.balance + refundedTotal).toFixed(2));
+          });
+          if (betsChanged) saveBets(bets);
+          refreshUserBalances();
+          toast('Random round paused for VIP Flight · Refunded ₹ ' + fmtMoney(refundedTotal), 'info');
+        }
+      }
+
+      function startCustomRound(targetCrashMult, modeLabel) {
+        if (crashHoldTimer) {
+          clearTimeout(crashHoldTimer);
+          crashHoldTimer = null;
+        }
+        roundTargetCrashMult = Math.max(1.01, Number(Number(targetCrashMult).toFixed(2)) || 4.80);
+        activeRoundMode = modeLabel || 'INSTANT';
+        roundState = 'OPEN';
+        standbyTargetTimeMs = 0;
+        betPanels.forEach(p => {
+          p.betState = 'IDLE';
+          p.activeBetAmount = 0;
+          p.activeBetWonAmount = 0;
+          p.betId = null;
+        });
+        currentMultiplier = 1.00;
+        currentRoundTime = 0.0;
+        virtualClock = 0.0;
+        crashParticles = [];
+        generateLiveRoundFeed();
+        renderLiveBetsPanel();
+
+        const activeObj = getActiveVideoObj();
+        const urlChanged = !currentVideoObj ||
+          ((activeObj.isLocal ? activeObj.localKey : activeObj.url) !== (currentVideoObj.isLocal ? currentVideoObj.localKey : currentVideoObj.url));
+        if (urlChanged) {
+          loadActiveVideoSource();
+        } else {
+          currentCrashTime = Math.max(4.5, Number(activeObj.crashTime) || 8.5);
+          currentVideoObj = Object.assign({}, currentVideoObj, activeObj);
+          document.getElementById('videoSourceNote').textContent = modeLabel === 'SCHEDULED'
+            ? 'Round #' + roundNumber + ' · VIP Flight'
+            : 'Round #' + roundNumber + ' · Live Video Sync';
+          document.getElementById('crashRuleNote').textContent = 'Betting Window: 4.0s';
+          const videoEl = document.getElementById('gameVideo');
+          if (videoEl.src) {
+            playVideoWithPreferredAudio(videoEl, true);
+          }
+        }
+        startTrack1Flying(false);
+        updateGameHUD();
+        updateAllBetButtonsUI();
+      }
+
       function startNewRound() {
         if (crashHoldTimer) {
           clearTimeout(crashHoldTimer);
           crashHoldTimer = null;
         }
+        // Hold cleanly in STANDBY if an Admin scheduled flight is launching within 15s
+        const cfg = getFlightConfig();
+        const sf = cfg.scheduledFlight;
+        if (sf && sf.targetTimeMs && !sf.executed && sf.id !== lastExecutedScheduledId) {
+          const diff = sf.targetTimeMs - Date.now();
+          if (diff > 0 && diff <= 15000) {
+            roundState = 'STANDBY';
+            standbyTargetTimeMs = sf.targetTimeMs;
+            currentMultiplier = 1.00;
+            currentRoundTime = 0.0;
+            virtualClock = 0.0;
+            crashParticles = [];
+            betPanels.forEach(p => {
+              p.betState = 'IDLE';
+              p.activeBetAmount = 0;
+              p.activeBetWonAmount = 0;
+              p.betId = null;
+            });
+            document.getElementById('videoSourceNote').textContent = 'Standing by for VIP Flight';
+            document.getElementById('crashRuleNote').textContent = 'Betting Window: 4.0s';
+            updateGameHUD();
+            updateAllBetButtonsUI();
+            return;
+          }
+        }
+
+        // Priority 1: queued Instant Next-Round Override from Admin
+        if (pendingInstantOverride && pendingInstantOverride.crashMult >= 1.01) {
+          const overrideMult = pendingInstantOverride.crashMult;
+          pendingInstantOverride = null;
+          startCustomRound(overrideMult, 'INSTANT');
+          return;
+        }
+
         roundState = 'OPEN';
+        standbyTargetTimeMs = 0;
+        activeRoundMode = 'AUTO';
+        roundTargetCrashMult = generateRealisticCrashMult();
         betPanels.forEach(p => {
           p.betState = 'IDLE';
           p.activeBetAmount = 0;
@@ -4339,28 +4647,79 @@
         updateAllBetButtonsUI();
       }
 
-      function syncRoundClock(t) {
-        if (roundState === 'CRASHED') return;
-        currentRoundTime = Math.max(0, t);
-
-        if (currentRoundTime >= currentCrashTime) {
-          triggerCrash(false);
+      function checkScheduledVipFlight() {
+        const cfg = getFlightConfig();
+        const sf = cfg.scheduledFlight;
+        const banner = document.getElementById('vipCountdownBanner');
+        if (!sf || !sf.targetTimeMs || sf.executed || sf.id === lastExecutedScheduledId) {
+          if (banner) banner.classList.add('hidden');
+          if (roundState === 'STANDBY') startNewRound();
           return;
         }
+        const now = Date.now();
+        const diff = sf.targetTimeMs - now;
+
+        if (diff > 0) {
+          if (banner) {
+            banner.textContent = `VIP FLIGHT ${formatTime12h(sf.timeStr)} · ${formatCountdownHMS(diff)}`;
+            banner.classList.remove('hidden');
+          }
+          if (diff <= 15000 && roundState === 'OPEN' && betPanels.every(p => p.betState === 'IDLE')) {
+            roundState = 'STANDBY';
+            standbyTargetTimeMs = sf.targetTimeMs;
+            currentMultiplier = 1.00;
+            currentRoundTime = 0.0;
+            virtualClock = 0.0;
+            document.getElementById('videoSourceNote').textContent = 'Standing by for VIP Flight';
+            updateGameHUD();
+            updateAllBetButtonsUI();
+          }
+          return;
+        }
+
+        // Launch scheduled VIP flight precisely at HH:MM:00 with a fresh 4-second betting window
+        if (diff <= 0 && diff > -120000) {
+          lastExecutedScheduledId = sf.id;
+          if (banner) banner.classList.add('hidden');
+          if (roundState !== 'CRASHED' && roundState !== 'STANDBY') {
+            refundActivePanelBets();
+          }
+          const targetMult = Math.max(1.01, Number(sf.crashMult) || 4.80);
+          toast('VIP Flight Betting Open (4s)!', 'success');
+          startCustomRound(targetMult, 'SCHEDULED');
+        } else {
+          if (banner) banner.classList.add('hidden');
+          if (roundState === 'STANDBY') startNewRound();
+        }
+      }
+
+      function syncRoundClock(t) {
+        if (roundState === 'CRASHED' || roundState === 'STANDBY') return;
+        currentRoundTime = Math.max(0, t);
 
         if (currentRoundTime <= BET_LOCK_SECONDS) {
           roundState = 'OPEN';
           currentMultiplier = 1.00;
-        } else {
-          roundState = 'FLYING';
-          currentMultiplier = calcMultiplier(currentRoundTime);
+          return;
         }
+
+        roundState = 'FLYING';
+        const nextMult = calcMultiplier(currentRoundTime);
+        if (nextMult >= roundTargetCrashMult) {
+          currentMultiplier = roundTargetCrashMult;
+          triggerCrash(false);
+          return;
+        }
+        currentMultiplier = nextMult;
       }
 
       function triggerCrash(isEmergency) {
-        if (roundState === 'CRASHED') return;
+        if (roundState === 'CRASHED' || roundState === 'STANDBY') return;
+        const finishedMode = activeRoundMode;
         roundState = 'CRASHED';
-        const crashMult = isEmergency ? Math.max(1.00, currentMultiplier) : calcMultiplier(currentCrashTime);
+        const crashMult = isEmergency
+          ? Math.max(1.00, Number(currentMultiplier.toFixed(2)))
+          : Number(roundTargetCrashMult.toFixed(2));
         currentMultiplier = crashMult;
 
         // Immediately stop/reset Track 1 and play Track 2 (Crash Sound Effect) once
@@ -4387,6 +4746,25 @@
         if (lostPanels > 0) {
           saveBets(bets);
           toast('CRASHED @ ' + crashMult.toFixed(2) + 'x! Lost ₹ ' + fmtMoney(lostTotal), 'error');
+        }
+
+        // Automatically clear completed Scheduled Override or Instant Override, resuming continuous random rounds
+        if (finishedMode === 'SCHEDULED') {
+          const cfg = getFlightConfig();
+          if (cfg.scheduledFlight || cfg.scheduledTime || cfg.scheduledCrashMultiplier) {
+            cfg.scheduledTime = '';
+            cfg.scheduledCrashMultiplier = null;
+            cfg.scheduledFlight = null;
+            saveFlightConfig(cfg);
+          }
+          activeRoundMode = 'AUTO';
+        } else if (finishedMode === 'INSTANT') {
+          const cfg = getFlightConfig();
+          if (cfg.instantOverride && String(cfg.instantOverride.nonce) === lastHandledInstantNonce) {
+            cfg.instantOverride = null;
+            saveFlightConfig(cfg);
+          }
+          activeRoundMode = 'AUTO';
         }
 
         // Log crash multiplier in top history bar
@@ -4422,8 +4800,10 @@
         const dt = Math.min(0.1, Math.max(0, (ts - lastFrameTs) / 1000));
         lastFrameTs = ts;
 
+        checkScheduledVipFlight();
+
         const videoEl = document.getElementById('gameVideo');
-        if (roundState !== 'CRASHED') {
+        if (roundState === 'OPEN' || roundState === 'FLYING') {
           if (!videoUsingFallbackClock && videoEl && !videoEl.paused && videoEl.readyState >= 2) {
             syncRoundClock(videoEl.currentTime);
             virtualClock = currentRoundTime;
@@ -4454,16 +4834,23 @@
         const centerSub = document.getElementById('centerSubLabel');
         const centerMult = document.getElementById('centerMultDisplay');
 
-        if (roundState === 'OPEN') {
+        if (roundState === 'STANDBY') {
+          const rem = Math.max(0, standbyTargetTimeMs - Date.now());
+          phaseBadge.className = 'phase-badge phase-open';
+          phaseBadge.textContent = 'SCHEDULED SOON';
+          centerSub.textContent = 'VIP FLIGHT STARTING IN ' + formatCountdownHMS(rem);
+          centerMult.textContent = '1.00x';
+          centerMult.className = 'center-mult open';
+        } else if (roundState === 'OPEN') {
           const left = Math.max(0, BET_LOCK_SECONDS - currentRoundTime);
           phaseBadge.className = 'phase-badge phase-open';
           phaseBadge.textContent = 'BETTING OPEN (' + Math.ceil(left) + 's)';
-          centerSub.textContent = 'PLACE YOUR BET · ' + left.toFixed(1) + 's';
+          centerSub.textContent = (activeRoundMode === 'SCHEDULED' ? 'VIP FLIGHT · ' : 'PLACE YOUR BET · ') + left.toFixed(1) + 's';
           centerMult.textContent = '1.00x';
           centerMult.className = 'center-mult open';
         } else if (roundState === 'FLYING') {
           phaseBadge.className = 'phase-badge phase-flying';
-          phaseBadge.textContent = 'IN FLIGHT · BET LOCKED';
+          phaseBadge.textContent = activeRoundMode === 'SCHEDULED' ? 'VIP FLIGHT · LIVE' : 'IN FLIGHT · BET LOCKED';
           centerSub.textContent = betPanels.some(p => p.betState === 'BET_PLACED') ? 'CASH OUT BEFORE CRASH' : 'ROUND IN PROGRESS';
           centerMult.textContent = currentMultiplier.toFixed(2) + 'x';
           centerMult.className = 'center-mult';
@@ -4628,6 +5015,11 @@
           btn.disabled = false;
           label.textContent = 'BET';
           sub.textContent = fmtMoney(selAmt) + ' INR';
+        } else if (roundState === 'STANDBY') {
+          btn.classList.add('state-locked');
+          btn.disabled = true;
+          label.textContent = 'BET LOCKED';
+          sub.textContent = 'VIP flight starting...';
         } else {
           btn.classList.add('state-locked');
           btn.disabled = true;
@@ -4789,6 +5181,7 @@
         document.getElementById('kpiPendingWd').textContent = String(wds.filter(w => w.status === 'PENDING').length);
 
         renderAdminBonusSection(users);
+        renderAdminFlightScheduleSection(isBackgroundPoll);
         renderAdminVideoSection();
         renderAdminAudioSection(isBackgroundPoll);
         renderAdminUpiSection(isBackgroundPoll);
@@ -4993,6 +5386,102 @@
         if (crashInput && (!isBackgroundPoll || document.activeElement !== crashInput)) {
           crashInput.value = sc.crashAudioUrl || '';
         }
+      }
+
+      function renderAdminFlightScheduleSection(isBackgroundPoll) {
+        const fc = getFlightConfig();
+        const timeInput = document.getElementById('adminSchedTime');
+        const multInput = document.getElementById('adminSchedMult');
+        if (timeInput && !isBackgroundPoll && fc.scheduledTime && !timeInput.value) {
+          timeInput.value = fc.scheduledTime;
+        }
+        if (multInput && !isBackgroundPoll && fc.scheduledCrashMultiplier && !multInput.value) {
+          multInput.value = Number(fc.scheduledCrashMultiplier).toFixed(2);
+        }
+
+        const box = document.getElementById('adminScheduleStatus');
+        const textEl = document.getElementById('adminScheduleStatusText');
+        const cancelBtn = document.getElementById('cancelScheduleBtn');
+        const sf = fc.scheduledFlight;
+        if (box && textEl && cancelBtn) {
+          if (sf && sf.timeStr && sf.crashMult && Date.now() < (sf.targetTimeMs || 0) + 120000) {
+            box.className = 'sched-status-box';
+            textEl.textContent = `ACTIVE SCHEDULE: Launches at ${formatTime12h(sf.timeStr)} → Crashes at ${Number(sf.crashMult).toFixed(2)}x`;
+            cancelBtn.classList.remove('hidden');
+          } else {
+            box.className = 'sched-status-box idle';
+            textEl.textContent = 'AUTO RANDOM MODE: Continuous rounds running (1.10x – 20.00x)';
+            cancelBtn.classList.add('hidden');
+          }
+        }
+
+        const instStatus = document.getElementById('adminInstantStatus');
+        const inst = fc.instantOverride;
+        if (instStatus) {
+          if (inst && inst.nonce && (Date.now() - Number(inst.nonce)) < 5 * 60 * 1000) {
+            instStatus.textContent = `QUEUED: Next round will crash at exactly ${Number(inst.crashMult).toFixed(2)}x`;
+            instStatus.classList.remove('hidden');
+          } else {
+            instStatus.classList.add('hidden');
+          }
+        }
+      }
+
+      function handleAdminScheduleSubmit(e) {
+        e.preventDefault();
+        const timeStr = (document.getElementById('adminSchedTime').value || '').trim();
+        const crashMult = Number(document.getElementById('adminSchedMult').value);
+        if (!/^\d{2}:\d{2}$/.test(timeStr)) {
+          toast('Pick a valid scheduled launch time (HH:MM).', 'warning');
+          return;
+        }
+        if (!Number.isFinite(crashMult) || crashMult < 1.01) {
+          toast('Enter an exact crash multiplier of 1.01x or higher.', 'error');
+          return;
+        }
+        const [hh, mm] = timeStr.split(':').map(Number);
+        const target = new Date();
+        target.setSeconds(0, 0);
+        target.setHours(hh, mm, 0, 0);
+        if (target.getTime() < Date.now() - 5000) {
+          target.setDate(target.getDate() + 1);
+        }
+        const cleanMult = Number(crashMult.toFixed(2));
+        const cfg = getFlightConfig();
+        cfg.scheduledTime = timeStr;
+        cfg.scheduledCrashMultiplier = cleanMult;
+        cfg.scheduledFlight = {
+          id: uid('sched'),
+          timeStr: timeStr,
+          targetTimeMs: target.getTime(),
+          crashMult: cleanMult,
+          executed: false,
+          createdAt: new Date().toISOString()
+        };
+        saveFlightConfig(cfg);
+        toast(`Scheduled VIP Flight set: ${formatTime12h(timeStr)} → ${cleanMult.toFixed(2)}x!`, 'success');
+        refreshAdminAll();
+      }
+
+      function handleAdminInstantSubmit(e) {
+        e.preventDefault();
+        const crashMult = Number(document.getElementById('adminInstantMult').value);
+        if (!Number.isFinite(crashMult) || crashMult < 1.01) {
+          toast('Enter a crash multiplier of 1.01x or higher.', 'error');
+          return;
+        }
+        const cleanMult = Number(crashMult.toFixed(2));
+        const nonce = String(Date.now());
+        const cfg = getFlightConfig();
+        cfg.instantOverride = {
+          nonce: nonce,
+          crashMult: cleanMult,
+          createdAt: new Date().toISOString()
+        };
+        lastHandledInstantNonce = nonce;
+        saveFlightConfig(cfg);
+        toast(`Next round overridden to crash at ${cleanMult.toFixed(2)}x!`, 'success');
+        refreshAdminAll();
       }
 
       function handleAdminAudioSubmit(e) {
@@ -5574,6 +6063,19 @@
           }
         });
 
+        // Admin Scheduled VIP Flight & Instant Next-Round Override
+        document.getElementById('adminScheduleForm').addEventListener('submit', handleAdminScheduleSubmit);
+        document.getElementById('cancelScheduleBtn').addEventListener('click', () => {
+          const cfg = getFlightConfig();
+          cfg.scheduledTime = '';
+          cfg.scheduledCrashMultiplier = null;
+          cfg.scheduledFlight = null;
+          saveFlightConfig(cfg);
+          toast('Schedule cancelled — continuous random rounds active.', 'info');
+          refreshAdminAll();
+        });
+        document.getElementById('adminInstantForm').addEventListener('submit', handleAdminInstantSubmit);
+
         // Admin Dual-Track Audio Manager (Custom URLs only; completely silent when empty)
         document.getElementById('adminAudioForm').addEventListener('submit', handleAdminAudioSubmit);
         document.getElementById('clearAudioUrlsBtn').addEventListener('click', () => {
@@ -5696,6 +6198,14 @@
           }
           if (e.key === KEYS.soundConfig) {
             syncSoundSources(getSoundConfig());
+          }
+          if (e.key === KEYS.flightConfig) {
+            const fc = getFlightConfig();
+            if (fc.instantOverride && fc.instantOverride.nonce && String(fc.instantOverride.nonce) !== lastHandledInstantNonce) {
+              const inNonce = String(fc.instantOverride.nonce);
+              lastHandledInstantNonce = inNonce;
+              queueInstantOverride(inNonce, Number(fc.instantOverride.crashMult) || 4.80);
+            }
           }
           refreshAllUserUI();
         });
