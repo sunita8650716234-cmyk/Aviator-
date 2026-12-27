@@ -1447,6 +1447,77 @@
       width: 100%;
       height: 100%;
       object-fit: contain;
+      display: block;
+      pointer-events: none;
+    }
+
+    .qr-download-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin: 0 auto 14px;
+      padding: 12px 12px 10px;
+      width: fit-content;
+      max-width: 100%;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.18s ease, background 0.18s ease;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    .qr-download-wrap:hover {
+      border-color: rgba(255, 214, 0, 0.55);
+      background: rgba(255, 214, 0, 0.06);
+    }
+
+    .qr-download-wrap:active {
+      transform: scale(0.97);
+    }
+
+    .qr-download-wrap:focus-visible {
+      outline: 2px solid var(--yellow);
+      outline-offset: 2px;
+    }
+
+    .qr-download-wrap .qr-box {
+      margin: 0;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .qr-save-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 214, 0, 0.5);
+      background: rgba(255, 214, 0, 0.14);
+      color: var(--yellow);
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.16s ease, transform 0.12s ease;
+    }
+
+    .qr-save-pill:hover {
+      background: rgba(255, 214, 0, 0.24);
+    }
+
+    .qr-save-pill:active {
+      transform: scale(0.96);
+    }
+
+    .qr-save-pill:disabled {
+      opacity: 0.65;
+      cursor: wait;
     }
 
     .upi-copy-bar {
@@ -2211,7 +2282,10 @@
               </div>
             </div>
 
-            <div class="qr-box" id="walletQrContainer"></div>
+            <div class="qr-download-wrap" id="walletQrDownloadArea" role="button" tabindex="0" aria-label="Tap QR code to save and download">
+              <div class="qr-box" id="walletQrContainer"></div>
+              <button type="button" id="downloadQrBtn" class="qr-save-pill">⬇ Tap QR to Save / Download</button>
+            </div>
 
             <div class="upi-copy-bar">
               <span id="walletUpiId">aviator@upi</span>
@@ -3624,6 +3698,134 @@
           containerEl.appendChild(img);
         } else {
           containerEl.innerHTML = generateQrSvg(settings ? settings.upiId : 'aviator@upi');
+        }
+      }
+
+      function triggerPngDownload(dataUrl, filename) {
+        const a = document.createElement('a');
+        a.href = dataUrl;
+        a.download = filename;
+        a.rel = 'noopener';
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => a.remove(), 250);
+      }
+
+      function loadImageEl(src, useCors) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          if (useCors) img.crossOrigin = 'anonymous';
+          img.referrerPolicy = 'no-referrer';
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error('Image load failed'));
+          img.src = src;
+        });
+      }
+
+      function drawQrSourceToPaddedPng(drawable, isCrispVector) {
+        const size = 768;
+        const pad = 64; // crisp white quiet-zone border so all UPI apps scan 100% accurately
+        const drawArea = size - pad * 2;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, size, size);
+        ctx.imageSmoothingEnabled = !isCrispVector;
+
+        const natW = drawable.naturalWidth || drawable.width || drawArea;
+        const natH = drawable.naturalHeight || drawable.height || drawArea;
+        const scale = Math.min(drawArea / natW, drawArea / natH);
+        const dw = Math.round(natW * scale);
+        const dh = Math.round(natH * scale);
+        const dx = Math.round((size - dw) / 2);
+        const dy = Math.round((size - dh) / 2);
+        ctx.drawImage(drawable, dx, dy, dw, dh);
+        return canvas.toDataURL('image/png');
+      }
+
+      async function downloadWalletUpiQr() {
+        const container = document.getElementById('walletQrContainer');
+        const btn = document.getElementById('downloadQrBtn');
+        if (!container || (btn && btn.disabled)) return;
+
+        const origLabel = btn ? btn.textContent : '';
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = 'Saving QR...';
+        }
+
+        try {
+          const svgEl = container.querySelector('svg');
+          const imgEl = container.querySelector('img');
+          let pngDataUrl = '';
+
+          if (svgEl) {
+            const clone = svgEl.cloneNode(true);
+            clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+            clone.setAttribute('width', '640');
+            clone.setAttribute('height', '640');
+            const svgMarkup = new XMLSerializer().serializeToString(clone);
+            const blobUrl = URL.createObjectURL(new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' }));
+            try {
+              const svgImg = await loadImageEl(blobUrl, false);
+              pngDataUrl = drawQrSourceToPaddedPng(svgImg, true);
+            } finally {
+              URL.revokeObjectURL(blobUrl);
+            }
+          } else if (imgEl && imgEl.src) {
+            const src = imgEl.src;
+            if (src.startsWith('data:')) {
+              const dataImg = await loadImageEl(src, false);
+              pngDataUrl = drawQrSourceToPaddedPng(dataImg, false);
+            } else {
+              // Attempt CORS-clean fetch first so the exported canvas is never tainted
+              let blobUrl = '';
+              try {
+                const resp = await fetch(src, { mode: 'cors' });
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                const blob = await resp.blob();
+                blobUrl = URL.createObjectURL(blob);
+                const fetchedImg = await loadImageEl(blobUrl, false);
+                pngDataUrl = drawQrSourceToPaddedPng(fetchedImg, false);
+              } catch (_) {
+                // Retry with anonymous CORS image element (handles hosts with Vary/Accept nuances)
+                const corsSrc = src + (src.includes('?') ? '&' : '?') + '_qr=' + Date.now();
+                const corsImg = await loadImageEl(corsSrc, true);
+                pngDataUrl = drawQrSourceToPaddedPng(corsImg, false);
+              } finally {
+                if (blobUrl) URL.revokeObjectURL(blobUrl);
+              }
+            }
+          } else {
+            // Last resort: generate clean vector QR from current UPI ID
+            const temp = document.createElement('div');
+            const settings = getSettings();
+            temp.innerHTML = generateQrSvg(settings ? settings.upiId : 'aviator@upi');
+            const fallbackSvg = temp.querySelector('svg');
+            fallbackSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+            fallbackSvg.setAttribute('width', '640');
+            fallbackSvg.setAttribute('height', '640');
+            const blobUrl = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(fallbackSvg)], { type: 'image/svg+xml;charset=utf-8' }));
+            try {
+              const svgImg = await loadImageEl(blobUrl, false);
+              pngDataUrl = drawQrSourceToPaddedPng(svgImg, true);
+            } finally {
+              URL.revokeObjectURL(blobUrl);
+            }
+          }
+
+          triggerPngDownload(pngDataUrl, 'Aviator-UPI-QR.png');
+          toast('QR Code saved to gallery! Open any UPI app to scan & pay.', 'success');
+        } catch (err) {
+          toast('Could not export this external QR automatically. Please take a screenshot or ask admin to re-upload the QR image.', 'warning');
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = origLabel || '⬇ Tap QR to Save / Download';
+          }
         }
       }
 
@@ -6306,6 +6508,15 @@
         // Wallet events
         document.getElementById('openDepositCardBtn').addEventListener('click', () => setWalletSubTab('deposit'));
         document.getElementById('openWithdrawCardBtn').addEventListener('click', () => setWalletSubTab('withdraw'));
+        document.getElementById('walletQrDownloadArea').addEventListener('click', () => {
+          downloadWalletUpiQr();
+        });
+        document.getElementById('walletQrDownloadArea').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            downloadWalletUpiQr();
+          }
+        });
         document.getElementById('copyUpiBtn').addEventListener('click', () => copyText(getSettings().upiId || 'aviator@upi', 'UPI ID'));
         document.querySelectorAll('[data-dep]').forEach(btn => {
           btn.addEventListener('click', () => {
