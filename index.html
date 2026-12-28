@@ -2767,7 +2767,7 @@
             <div class="card-header">
               <div>
                 <h3 class="card-title">Game Sound Engine (Direct Audio Upload)</h3>
-                <div class="card-subtitle">Upload audio straight from your phone or PC. Synced live via Google Sheet API. Keep files under 45 KB for best sync.</div>
+                <div class="card-subtitle">Upload audio straight from your phone or PC (up to 100 KB per file). Auto-chunked for seamless Google Sheet API sync across all devices.</div>
               </div>
             </div>
 
@@ -3263,15 +3263,36 @@
       function saveSettings(s) { writeJSON(KEYS.settings, s); if (!isHydratingFromApi) pushDatabaseToAPI('settings'); }
       function getVideos() { return readJSON(KEYS.videos, []); }
       function saveVideos(list) { writeJSON(KEYS.videos, list); if (!isHydratingFromApi) pushDatabaseToAPI('videos'); }
+      const AUDIO_MAX_BYTES = 102400; // 100 KB exact limit per file
+      const AUDIO_CHUNK_SIZE = 40000; // Safe under Google Sheet 50,000-char cell limit
+
+      function splitAudioIntoChunks(str) {
+        if (!str || typeof str !== 'string') return [];
+        const chunks = [];
+        for (let i = 0; i < str.length; i += AUDIO_CHUNK_SIZE) {
+          chunks.push(str.slice(i, i + AUDIO_CHUNK_SIZE));
+        }
+        return chunks;
+      }
+
+      function joinAudioChunks(chunks) {
+        if (!Array.isArray(chunks) || chunks.length === 0) return '';
+        return chunks.filter(c => typeof c === 'string').join('');
+      }
+
       function getSoundConfig() {
         const sc = readJSON(KEYS.soundConfig, null);
         if (sc && typeof sc === 'object') {
-          const flyData = typeof sc.flyingAudioData === 'string' && sc.flyingAudioData.trim()
-            ? sc.flyingAudioData.trim()
-            : (typeof sc.flyingAudioUrl === 'string' ? sc.flyingAudioUrl.trim() : '');
-          const crashData = typeof sc.crashAudioData === 'string' && sc.crashAudioData.trim()
-            ? sc.crashAudioData.trim()
-            : (typeof sc.crashAudioUrl === 'string' ? sc.crashAudioUrl.trim() : '');
+          const flyData = (Array.isArray(sc.flyingAudioChunks) && sc.flyingAudioChunks.length > 0)
+            ? joinAudioChunks(sc.flyingAudioChunks)
+            : (typeof sc.flyingAudioData === 'string' && sc.flyingAudioData.trim()
+              ? sc.flyingAudioData.trim()
+              : (typeof sc.flyingAudioUrl === 'string' ? sc.flyingAudioUrl.trim() : ''));
+          const crashData = (Array.isArray(sc.crashAudioChunks) && sc.crashAudioChunks.length > 0)
+            ? joinAudioChunks(sc.crashAudioChunks)
+            : (typeof sc.crashAudioData === 'string' && sc.crashAudioData.trim()
+              ? sc.crashAudioData.trim()
+              : (typeof sc.crashAudioUrl === 'string' ? sc.crashAudioUrl.trim() : ''));
           return {
             flyingAudioData: flyData,
             flyingAudioName: typeof sc.flyingAudioName === 'string' ? sc.flyingAudioName : '',
@@ -3375,6 +3396,12 @@
         const videos = getVideos();
         const activeVid = getActiveVideoObj();
         const settings = getSettings();
+        const sc = getSoundConfig();
+        const flyingChunks = splitAudioIntoChunks(sc.flyingAudioData);
+        const crashChunks = splitAudioIntoChunks(sc.crashAudioData);
+        // Never emit a single string > 40,000 chars so Google Sheet cells never truncate 100 KB audio
+        const safeFlyInline = sc.flyingAudioData.length <= AUDIO_CHUNK_SIZE ? sc.flyingAudioData : '';
+        const safeCrashInline = sc.crashAudioData.length <= AUDIO_CHUNK_SIZE ? sc.crashAudioData : '';
         return {
           appVersion: APP_VERSION,
           updatedAt: new Date().toISOString(),
@@ -3398,9 +3425,21 @@
           withdrawRequests: getWithdrawals(),
           multiplierHistory: getHistory(),
           betHistory: getBets().slice(0, 100),
-          soundConfig: getSoundConfig(),
-          flyingAudioData: getSoundConfig().flyingAudioData || '',
-          crashAudioData: getSoundConfig().crashAudioData || '',
+          soundConfig: {
+            flyingAudioData: safeFlyInline,
+            flyingAudioChunks: flyingChunks,
+            flyingAudioName: sc.flyingAudioName || '',
+            flyingAudioSize: sc.flyingAudioSize || 0,
+            crashAudioData: safeCrashInline,
+            crashAudioChunks: crashChunks,
+            crashAudioName: sc.crashAudioName || '',
+            crashAudioSize: sc.crashAudioSize || 0,
+            updatedAt: sc.updatedAt || ''
+          },
+          flyingAudioChunks: flyingChunks,
+          crashAudioChunks: crashChunks,
+          flyingAudioData: safeFlyInline,
+          crashAudioData: safeCrashInline,
           scheduledTime: getFlightConfig().scheduledTime || '',
           scheduledCrashMultiplier: getFlightConfig().scheduledCrashMultiplier || null,
           flightConfig: getFlightConfig(),
@@ -3471,14 +3510,33 @@
             }
           }
 
-          if ((data.soundConfig && typeof data.soundConfig === 'object') || typeof data.flyingAudioData === 'string' || typeof data.crashAudioData === 'string') {
+          if (
+            (data.soundConfig && typeof data.soundConfig === 'object') ||
+            Array.isArray(data.flyingAudioChunks) ||
+            Array.isArray(data.crashAudioChunks) ||
+            typeof data.flyingAudioData === 'string' ||
+            typeof data.crashAudioData === 'string'
+          ) {
             const rawSc = (data.soundConfig && typeof data.soundConfig === 'object') ? data.soundConfig : {};
-            const flyData = (typeof data.flyingAudioData === 'string')
-              ? data.flyingAudioData.trim()
-              : (typeof rawSc.flyingAudioData === 'string' ? rawSc.flyingAudioData.trim() : (typeof rawSc.flyingAudioUrl === 'string' ? rawSc.flyingAudioUrl.trim() : ''));
-            const crashData = (typeof data.crashAudioData === 'string')
-              ? data.crashAudioData.trim()
-              : (typeof rawSc.crashAudioData === 'string' ? rawSc.crashAudioData.trim() : (typeof rawSc.crashAudioUrl === 'string' ? rawSc.crashAudioUrl.trim() : ''));
+            // Prefer rejoining 40,000-char chunks so 100 KB audio reconstructs without truncation
+            const flyData = (Array.isArray(data.flyingAudioChunks) && data.flyingAudioChunks.length > 0)
+              ? joinAudioChunks(data.flyingAudioChunks).trim()
+              : (Array.isArray(rawSc.flyingAudioChunks) && rawSc.flyingAudioChunks.length > 0)
+                ? joinAudioChunks(rawSc.flyingAudioChunks).trim()
+                : (typeof data.flyingAudioData === 'string' && data.flyingAudioData.trim())
+                  ? data.flyingAudioData.trim()
+                  : (typeof rawSc.flyingAudioData === 'string' && rawSc.flyingAudioData.trim())
+                    ? rawSc.flyingAudioData.trim()
+                    : (typeof rawSc.flyingAudioUrl === 'string' ? rawSc.flyingAudioUrl.trim() : '');
+            const crashData = (Array.isArray(data.crashAudioChunks) && data.crashAudioChunks.length > 0)
+              ? joinAudioChunks(data.crashAudioChunks).trim()
+              : (Array.isArray(rawSc.crashAudioChunks) && rawSc.crashAudioChunks.length > 0)
+                ? joinAudioChunks(rawSc.crashAudioChunks).trim()
+                : (typeof data.crashAudioData === 'string' && data.crashAudioData.trim())
+                  ? data.crashAudioData.trim()
+                  : (typeof rawSc.crashAudioData === 'string' && rawSc.crashAudioData.trim())
+                    ? rawSc.crashAudioData.trim()
+                    : (typeof rawSc.crashAudioUrl === 'string' ? rawSc.crashAudioUrl.trim() : '');
             const sc = {
               flyingAudioData: flyData,
               flyingAudioName: typeof rawSc.flyingAudioName === 'string' ? rawSc.flyingAudioName : '',
@@ -6023,19 +6081,18 @@
         refreshAdminAll();
       }
 
-      const AUDIO_SOFT_LIMIT_BYTES = 45 * 1024;
-
       function formatFileSizeKb(bytes) {
         if (!bytes || bytes <= 0) return '';
-        return (bytes / 1024).toFixed(1) + ' KB';
+        const kb = bytes / 1024;
+        return (kb >= 10 ? Math.round(kb) : kb.toFixed(1)) + ' KB';
       }
 
-      function updateAdminAudioBadge(badgeEl, warnEl, hasAudio, name, sizeBytes) {
+      function updateAdminAudioBadge(badgeEl, warnEl, hasAudio, name, sizeBytes, chunkCount) {
         if (badgeEl) {
           if (hasAudio) {
             const label = name ? name : 'Uploaded audio';
             const sizeTxt = sizeBytes ? ` (${formatFileSizeKb(sizeBytes)})` : '';
-            badgeEl.textContent = label + sizeTxt;
+            badgeEl.textContent = `Selected: ${label}${sizeTxt}`;
             badgeEl.style.color = '#4ADE80';
             badgeEl.style.borderColor = 'rgba(74, 222, 128, 0.35)';
             badgeEl.style.background = 'rgba(74, 222, 128, 0.1)';
@@ -6047,8 +6104,11 @@
           }
         }
         if (warnEl) {
-          if (hasAudio && sizeBytes > AUDIO_SOFT_LIMIT_BYTES) {
-            warnEl.textContent = `Heads up: This file is ${formatFileSizeKb(sizeBytes)} (over 45 KB). Large audio files may exceed Google Sheet cell limits — try a shorter/compressed MP3 for smooth live sync.`;
+          if (hasAudio && chunkCount > 1) {
+            warnEl.textContent = `Auto-chunked into ${chunkCount} parts (40,000 chars each) for seamless Google Sheet sync across all devices.`;
+            warnEl.style.color = '#4ADE80';
+            warnEl.style.background = 'rgba(74, 222, 128, 0.08)';
+            warnEl.style.borderColor = 'rgba(74, 222, 128, 0.25)';
             warnEl.classList.remove('hidden');
           } else {
             warnEl.textContent = '';
@@ -6064,14 +6124,16 @@
           document.getElementById('flyingAudioSizeWarn'),
           Boolean(sc.flyingAudioData),
           sc.flyingAudioName,
-          sc.flyingAudioSize
+          sc.flyingAudioSize,
+          splitAudioIntoChunks(sc.flyingAudioData).length
         );
         updateAdminAudioBadge(
           document.getElementById('crashAudioNameBadge'),
           document.getElementById('crashAudioSizeWarn'),
           Boolean(sc.crashAudioData),
           sc.crashAudioName,
-          sc.crashAudioSize
+          sc.crashAudioSize,
+          splitAudioIntoChunks(sc.crashAudioData).length
         );
       }
 
@@ -6080,6 +6142,19 @@
         if (!file) return;
         if (!file.type.startsWith('audio/') && !/\.(mp3|wav|ogg|m4a|aac|webm)$/i.test(file.name)) {
           toast('Please select a valid audio file (MP3, WAV, OGG, M4A, etc.).', 'error');
+          fileInput.value = '';
+          return;
+        }
+        if (file.size > AUDIO_MAX_BYTES) {
+          toast(`File exceeds 100 KB limit (${formatFileSizeKb(file.size)}). Please choose a file up to 100 KB.`, 'error');
+          const warnEl = document.getElementById(slot === 'flying' ? 'flyingAudioSizeWarn' : 'crashAudioSizeWarn');
+          if (warnEl) {
+            warnEl.textContent = `File exceeds 100 KB limit (${formatFileSizeKb(file.size)}). Max allowed size is 100 KB (102,400 bytes).`;
+            warnEl.style.color = '#FF6B78';
+            warnEl.style.background = 'rgba(229, 9, 20, 0.12)';
+            warnEl.style.borderColor = 'rgba(229, 9, 20, 0.35)';
+            warnEl.classList.remove('hidden');
+          }
           fileInput.value = '';
           return;
         }
@@ -6103,12 +6178,8 @@
           saveSoundConfig(cfg);
           renderAdminAudioSection();
           fileInput.value = '';
-          const isOver = file.size > AUDIO_SOFT_LIMIT_BYTES;
-          if (isOver) {
-            toast(`Saved ${file.name} (${formatFileSizeKb(file.size)}) — note: over 45 KB may hit Google Sheet cell limits.`, 'warning');
-          } else {
-            toast(`${slot === 'flying' ? 'Flying' : 'Crash'} audio uploaded & synced live!`, 'success');
-          }
+          const chunksCount = splitAudioIntoChunks(dataUrl).length;
+          toast(`Selected: ${file.name} (${formatFileSizeKb(file.size)}) — synced in ${chunksCount} chunk${chunksCount === 1 ? '' : 's'}!`, 'success');
         };
         reader.onerror = () => {
           toast('Failed to read audio file.', 'error');
