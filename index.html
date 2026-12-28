@@ -2766,30 +2766,44 @@
           <div class="card">
             <div class="card-header">
               <div>
-                <h3 class="card-title">Game Sound Engine (Dual-Track Audio)</h3>
-                <div class="card-subtitle">Synced live via Google Sheet API. Leave blank to stay completely silent during that phase.</div>
+                <h3 class="card-title">Game Sound Engine (Direct Audio Upload)</h3>
+                <div class="card-subtitle">Upload audio straight from your phone or PC. Synced live via Google Sheet API. Keep files under 45 KB for best sync.</div>
               </div>
             </div>
-            <form id="adminAudioForm" novalidate>
-              <div class="field">
-                <label for="adminFlyingAudioUrl">Runway &amp; Flying Music URL (.mp3)</label>
-                <input id="adminFlyingAudioUrl" class="input" type="url" placeholder="https://.../runway-flying-loop.mp3" />
-                <span class="form-note">Loops continuously during Betting/Runway &amp; active Flight until crash. Silent if empty.</span>
+
+            <div style="display:flex;flex-direction:column;gap:14px;">
+              <!-- Runway & Flying Music Uploader -->
+              <div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-strong);border-radius:12px;padding:12px;">
+                <div style="font-size:13px;font-weight:700;color:var(--text-primary);margin-bottom:4px;">Runway &amp; Flying Music</div>
+                <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;">Loops seamlessly during Betting/Runway &amp; active Flight until crash. Silent if empty.</div>
+                <input id="adminFlyingAudioFile" type="file" accept="audio/*" class="hidden" />
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                  <button type="button" id="chooseFlyingAudioBtn" class="btn-sm btn-green" style="min-height:38px;padding:0 14px;">Choose Flying Audio File</button>
+                  <span id="flyingAudioNameBadge" style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font-size:11.5px;font-weight:600;background:#1B1C20;border:1px solid #2C2E35;color:var(--text-secondary);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">No file selected</span>
+                </div>
+                <div id="flyingAudioSizeWarn" class="hidden" style="font-size:11.5px;color:#FFD600;background:rgba(255,214,0,0.1);border:1px solid rgba(255,214,0,0.3);border-radius:8px;padding:7px 10px;margin-bottom:8px;"></div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button type="button" id="testFlyingAudioBtn" class="btn-sm btn-yellow" style="flex:1;min-height:36px;">Play Test</button>
+                  <button type="button" id="removeFlyingAudioBtn" class="btn-sm btn-dark" style="min-height:36px;padding:0 14px;">Remove</button>
+                </div>
               </div>
-              <div class="field">
-                <label for="adminCrashAudioUrl">Crash Sound URL (.mp3)</label>
-                <input id="adminCrashAudioUrl" class="input" type="url" placeholder="https://.../crash-boom.mp3" />
-                <span class="form-note">Stops Track 1 instantly at FLEW AWAY! and plays once on crash. Silent if empty.</span>
+
+              <!-- Crash Sound Uploader -->
+              <div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-strong);border-radius:12px;padding:12px;">
+                <div style="font-size:13px;font-weight:700;color:var(--text-primary);margin-bottom:4px;">Crash Sound Effect</div>
+                <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;">Stops Flying music instantly at FLEW AWAY! and plays once on crash. Silent if empty.</div>
+                <input id="adminCrashAudioFile" type="file" accept="audio/*" class="hidden" />
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                  <button type="button" id="chooseCrashAudioBtn" class="btn-sm btn-green" style="min-height:38px;padding:0 14px;">Choose Crash Audio File</button>
+                  <span id="crashAudioNameBadge" style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font-size:11.5px;font-weight:600;background:#1B1C20;border:1px solid #2C2E35;color:var(--text-secondary);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">No file selected</span>
+                </div>
+                <div id="crashAudioSizeWarn" class="hidden" style="font-size:11.5px;color:#FFD600;background:rgba(255,214,0,0.1);border:1px solid rgba(255,214,0,0.3);border-radius:8px;padding:7px 10px;margin-bottom:8px;"></div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button type="button" id="testCrashAudioBtn" class="btn-sm btn-red" style="flex:1;min-height:36px;">Play Test</button>
+                  <button type="button" id="removeCrashAudioBtn" class="btn-sm btn-dark" style="min-height:36px;padding:0 14px;">Remove</button>
+                </div>
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-                <button type="submit" class="btn-primary btn-green" style="flex:1;min-width:150px;">Save &amp; Sync Audio URLs</button>
-                <button type="button" id="clearAudioUrlsBtn" class="btn-sm btn-dark" style="min-height:48px;padding:0 14px;">Clear Audio URLs</button>
-              </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button type="button" id="testFlyingAudioBtn" class="btn-sm btn-yellow" style="flex:1;min-height:38px;">Test Runway/Flying</button>
-                <button type="button" id="testCrashAudioBtn" class="btn-sm btn-red" style="flex:1;min-height:38px;">Test Crash SFX</button>
-              </div>
-            </form>
+            </div>
           </div>
 
           <div class="card">
@@ -3252,18 +3266,40 @@
       function getSoundConfig() {
         const sc = readJSON(KEYS.soundConfig, null);
         if (sc && typeof sc === 'object') {
+          const flyData = typeof sc.flyingAudioData === 'string' && sc.flyingAudioData.trim()
+            ? sc.flyingAudioData.trim()
+            : (typeof sc.flyingAudioUrl === 'string' ? sc.flyingAudioUrl.trim() : '');
+          const crashData = typeof sc.crashAudioData === 'string' && sc.crashAudioData.trim()
+            ? sc.crashAudioData.trim()
+            : (typeof sc.crashAudioUrl === 'string' ? sc.crashAudioUrl.trim() : '');
           return {
-            flyingAudioUrl: typeof sc.flyingAudioUrl === 'string' ? sc.flyingAudioUrl : '',
-            crashAudioUrl: typeof sc.crashAudioUrl === 'string' ? sc.crashAudioUrl : '',
+            flyingAudioData: flyData,
+            flyingAudioName: typeof sc.flyingAudioName === 'string' ? sc.flyingAudioName : '',
+            flyingAudioSize: Number(sc.flyingAudioSize) || 0,
+            crashAudioData: crashData,
+            crashAudioName: typeof sc.crashAudioName === 'string' ? sc.crashAudioName : '',
+            crashAudioSize: Number(sc.crashAudioSize) || 0,
             updatedAt: sc.updatedAt || ''
           };
         }
-        return { flyingAudioUrl: '', crashAudioUrl: '', updatedAt: '' };
+        return {
+          flyingAudioData: '',
+          flyingAudioName: '',
+          flyingAudioSize: 0,
+          crashAudioData: '',
+          crashAudioName: '',
+          crashAudioSize: 0,
+          updatedAt: ''
+        };
       }
       function saveSoundConfig(sc) {
         const next = {
-          flyingAudioUrl: typeof sc.flyingAudioUrl === 'string' ? sc.flyingAudioUrl.trim() : '',
-          crashAudioUrl: typeof sc.crashAudioUrl === 'string' ? sc.crashAudioUrl.trim() : '',
+          flyingAudioData: typeof sc.flyingAudioData === 'string' ? sc.flyingAudioData.trim() : '',
+          flyingAudioName: typeof sc.flyingAudioName === 'string' ? sc.flyingAudioName : '',
+          flyingAudioSize: Number(sc.flyingAudioSize) || 0,
+          crashAudioData: typeof sc.crashAudioData === 'string' ? sc.crashAudioData.trim() : '',
+          crashAudioName: typeof sc.crashAudioName === 'string' ? sc.crashAudioName : '',
+          crashAudioSize: Number(sc.crashAudioSize) || 0,
           updatedAt: new Date().toISOString()
         };
         writeJSON(KEYS.soundConfig, next);
@@ -3363,6 +3399,8 @@
           multiplierHistory: getHistory(),
           betHistory: getBets().slice(0, 100),
           soundConfig: getSoundConfig(),
+          flyingAudioData: getSoundConfig().flyingAudioData || '',
+          crashAudioData: getSoundConfig().crashAudioData || '',
           scheduledTime: getFlightConfig().scheduledTime || '',
           scheduledCrashMultiplier: getFlightConfig().scheduledCrashMultiplier || null,
           flightConfig: getFlightConfig(),
@@ -3433,11 +3471,22 @@
             }
           }
 
-          if (data.soundConfig && typeof data.soundConfig === 'object') {
+          if ((data.soundConfig && typeof data.soundConfig === 'object') || typeof data.flyingAudioData === 'string' || typeof data.crashAudioData === 'string') {
+            const rawSc = (data.soundConfig && typeof data.soundConfig === 'object') ? data.soundConfig : {};
+            const flyData = (typeof data.flyingAudioData === 'string')
+              ? data.flyingAudioData.trim()
+              : (typeof rawSc.flyingAudioData === 'string' ? rawSc.flyingAudioData.trim() : (typeof rawSc.flyingAudioUrl === 'string' ? rawSc.flyingAudioUrl.trim() : ''));
+            const crashData = (typeof data.crashAudioData === 'string')
+              ? data.crashAudioData.trim()
+              : (typeof rawSc.crashAudioData === 'string' ? rawSc.crashAudioData.trim() : (typeof rawSc.crashAudioUrl === 'string' ? rawSc.crashAudioUrl.trim() : ''));
             const sc = {
-              flyingAudioUrl: typeof data.soundConfig.flyingAudioUrl === 'string' ? data.soundConfig.flyingAudioUrl.trim() : '',
-              crashAudioUrl: typeof data.soundConfig.crashAudioUrl === 'string' ? data.soundConfig.crashAudioUrl.trim() : '',
-              updatedAt: data.soundConfig.updatedAt || ''
+              flyingAudioData: flyData,
+              flyingAudioName: typeof rawSc.flyingAudioName === 'string' ? rawSc.flyingAudioName : '',
+              flyingAudioSize: Number(rawSc.flyingAudioSize) || 0,
+              crashAudioData: crashData,
+              crashAudioName: typeof rawSc.crashAudioName === 'string' ? rawSc.crashAudioName : '',
+              crashAudioSize: Number(rawSc.crashAudioSize) || 0,
+              updatedAt: rawSc.updatedAt || ''
             };
             writeJSON(KEYS.soundConfig, sc);
             syncSoundSources(sc);
@@ -4489,19 +4538,20 @@
         }
       }
 
-      /* ================= DUAL-TRACK CUSTOM AUDIO (ADMIN URLs ONLY) ================= */
+      /* ================= DUAL-TRACK CUSTOM AUDIO (UPLOADED BASE64 DATA) ================= */
       function syncSoundSources(cfg) {
         const sc = cfg || getSoundConfig();
         const flyEl = document.getElementById('flyingAudioEl');
         const crashEl = document.getElementById('crashAudioEl');
-        const nextFly = (sc.flyingAudioUrl || '').trim();
-        const nextCrash = (sc.crashAudioUrl || '').trim();
+        const nextFly = (sc.flyingAudioData || '').trim();
+        const nextCrash = (sc.crashAudioData || '').trim();
 
-        // Only reload Track 1 if URL actually changed (never interrupt looping playback on poll)
+        // Only reload Track 1 if audio data actually changed (never interrupt looping playback on poll)
         if (nextFly !== loadedFlyingAudioUrl) {
           loadedFlyingAudioUrl = nextFly;
           if (flyEl) {
             if (nextFly) {
+              flyEl.loop = true;
               flyEl.src = nextFly;
               flyEl.load();
               if (userHasInteracted && !userExplicitlyMuted && !isAdminRoute && roundState !== 'CRASHED') {
@@ -4548,17 +4598,18 @@
         stopTrack2Crash();
         const sc = getSoundConfig();
         const flyEl = document.getElementById('flyingAudioEl');
-        const url = (sc.flyingAudioUrl || '').trim();
-        if (!url || !flyEl) {
-          // Remain completely silent if no Admin flyingAudioUrl is set
+        const src = (sc.flyingAudioData || '').trim();
+        if (!src || !flyEl) {
+          // Remain completely silent if no Admin flyingAudioData is uploaded
           stopTrack1Flying();
           return;
         }
-        if (flyEl.getAttribute('src') !== url) {
-          loadedFlyingAudioUrl = url;
-          flyEl.src = url;
+        if (flyEl.getAttribute('src') !== src) {
+          loadedFlyingAudioUrl = src;
+          flyEl.src = src;
         }
         try {
+          flyEl.loop = true;
           if (forceRestart) flyEl.currentTime = 0;
           flyEl.volume = 0.85;
           flyEl.muted = false;
@@ -4572,14 +4623,14 @@
         if (!userHasInteracted || userExplicitlyMuted) return;
         const sc = getSoundConfig();
         const crashEl = document.getElementById('crashAudioEl');
-        const url = (sc.crashAudioUrl || '').trim();
-        if (!url || !crashEl) {
-          // Remain completely silent if no Admin crashAudioUrl is set
+        const src = (sc.crashAudioData || '').trim();
+        if (!src || !crashEl) {
+          // Remain completely silent if no Admin crashAudioData is uploaded
           return;
         }
-        if (crashEl.getAttribute('src') !== url) {
-          loadedCrashAudioUrl = url;
-          crashEl.src = url;
+        if (crashEl.getAttribute('src') !== src) {
+          loadedCrashAudioUrl = src;
+          crashEl.src = src;
         }
         try {
           crashEl.currentTime = 0;
@@ -5972,16 +6023,98 @@
         refreshAdminAll();
       }
 
-      function renderAdminAudioSection(isBackgroundPoll) {
+      const AUDIO_SOFT_LIMIT_BYTES = 45 * 1024;
+
+      function formatFileSizeKb(bytes) {
+        if (!bytes || bytes <= 0) return '';
+        return (bytes / 1024).toFixed(1) + ' KB';
+      }
+
+      function updateAdminAudioBadge(badgeEl, warnEl, hasAudio, name, sizeBytes) {
+        if (badgeEl) {
+          if (hasAudio) {
+            const label = name ? name : 'Uploaded audio';
+            const sizeTxt = sizeBytes ? ` (${formatFileSizeKb(sizeBytes)})` : '';
+            badgeEl.textContent = label + sizeTxt;
+            badgeEl.style.color = '#4ADE80';
+            badgeEl.style.borderColor = 'rgba(74, 222, 128, 0.35)';
+            badgeEl.style.background = 'rgba(74, 222, 128, 0.1)';
+          } else {
+            badgeEl.textContent = 'No file selected';
+            badgeEl.style.color = 'var(--text-secondary)';
+            badgeEl.style.borderColor = '#2C2E35';
+            badgeEl.style.background = '#1B1C20';
+          }
+        }
+        if (warnEl) {
+          if (hasAudio && sizeBytes > AUDIO_SOFT_LIMIT_BYTES) {
+            warnEl.textContent = `Heads up: This file is ${formatFileSizeKb(sizeBytes)} (over 45 KB). Large audio files may exceed Google Sheet cell limits — try a shorter/compressed MP3 for smooth live sync.`;
+            warnEl.classList.remove('hidden');
+          } else {
+            warnEl.textContent = '';
+            warnEl.classList.add('hidden');
+          }
+        }
+      }
+
+      function renderAdminAudioSection() {
         const sc = getSoundConfig();
-        const flyInput = document.getElementById('adminFlyingAudioUrl');
-        const crashInput = document.getElementById('adminCrashAudioUrl');
-        if (flyInput && (!isBackgroundPoll || document.activeElement !== flyInput)) {
-          flyInput.value = sc.flyingAudioUrl || '';
+        updateAdminAudioBadge(
+          document.getElementById('flyingAudioNameBadge'),
+          document.getElementById('flyingAudioSizeWarn'),
+          Boolean(sc.flyingAudioData),
+          sc.flyingAudioName,
+          sc.flyingAudioSize
+        );
+        updateAdminAudioBadge(
+          document.getElementById('crashAudioNameBadge'),
+          document.getElementById('crashAudioSizeWarn'),
+          Boolean(sc.crashAudioData),
+          sc.crashAudioName,
+          sc.crashAudioSize
+        );
+      }
+
+      function handleAdminAudioFileSelect(slot, fileInput) {
+        const file = fileInput && fileInput.files && fileInput.files[0];
+        if (!file) return;
+        if (!file.type.startsWith('audio/') && !/\.(mp3|wav|ogg|m4a|aac|webm)$/i.test(file.name)) {
+          toast('Please select a valid audio file (MP3, WAV, OGG, M4A, etc.).', 'error');
+          fileInput.value = '';
+          return;
         }
-        if (crashInput && (!isBackgroundPoll || document.activeElement !== crashInput)) {
-          crashInput.value = sc.crashAudioUrl || '';
-        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+          if (!dataUrl.startsWith('data:audio/')) {
+            toast('Could not read that audio file.', 'error');
+            return;
+          }
+          const cfg = getSoundConfig();
+          if (slot === 'flying') {
+            cfg.flyingAudioData = dataUrl;
+            cfg.flyingAudioName = file.name;
+            cfg.flyingAudioSize = file.size;
+          } else {
+            cfg.crashAudioData = dataUrl;
+            cfg.crashAudioName = file.name;
+            cfg.crashAudioSize = file.size;
+          }
+          saveSoundConfig(cfg);
+          renderAdminAudioSection();
+          fileInput.value = '';
+          const isOver = file.size > AUDIO_SOFT_LIMIT_BYTES;
+          if (isOver) {
+            toast(`Saved ${file.name} (${formatFileSizeKb(file.size)}) — note: over 45 KB may hit Google Sheet cell limits.`, 'warning');
+          } else {
+            toast(`${slot === 'flying' ? 'Flying' : 'Crash'} audio uploaded & synced live!`, 'success');
+          }
+        };
+        reader.onerror = () => {
+          toast('Failed to read audio file.', 'error');
+          fileInput.value = '';
+        };
+        reader.readAsDataURL(file);
       }
 
       function renderAdminFlightScheduleSection(isBackgroundPoll) {
@@ -6086,14 +6219,6 @@
         refreshAdminAll();
       }
 
-      function handleAdminAudioSubmit(e) {
-        e.preventDefault();
-        const flyingAudioUrl = (document.getElementById('adminFlyingAudioUrl').value || '').trim();
-        const crashAudioUrl = (document.getElementById('adminCrashAudioUrl').value || '').trim();
-        saveSoundConfig({ flyingAudioUrl, crashAudioUrl });
-        toast('Audio URLs saved & synced live!', 'success');
-        renderAdminAudioSection();
-      }
 
       function renderAdminUpiSection(isBackgroundPoll) {
         const s = getSettings();
@@ -6706,19 +6831,28 @@
           toast('Default red "X" Aviator plane restored!', 'info');
         });
 
-        // Admin Dual-Track Audio Manager (Custom URLs only; completely silent when empty)
-        document.getElementById('adminAudioForm').addEventListener('submit', handleAdminAudioSubmit);
-        document.getElementById('clearAudioUrlsBtn').addEventListener('click', () => {
-          saveSoundConfig({ flyingAudioUrl: '', crashAudioUrl: '' });
-          document.getElementById('adminFlyingAudioUrl').value = '';
-          document.getElementById('adminCrashAudioUrl').value = '';
-          stopAllGameAudio();
-          toast('Audio URLs cleared — game audio is now silent.', 'info');
+        // Admin Direct Audio File Uploaders (Base64 data URLs synced live via Google Sheet API)
+        document.getElementById('chooseFlyingAudioBtn').addEventListener('click', () => {
+          document.getElementById('adminFlyingAudioFile').click();
+        });
+        document.getElementById('adminFlyingAudioFile').addEventListener('change', (e) => {
+          handleAdminAudioFileSelect('flying', e.target);
+        });
+        document.getElementById('removeFlyingAudioBtn').addEventListener('click', () => {
+          const cfg = getSoundConfig();
+          cfg.flyingAudioData = '';
+          cfg.flyingAudioName = '';
+          cfg.flyingAudioSize = 0;
+          saveSoundConfig(cfg);
+          document.getElementById('adminFlyingAudioFile').value = '';
+          stopTrack1Flying();
+          renderAdminAudioSection();
+          toast('Flying audio removed — runway/flight phase is now silent.', 'info');
         });
         document.getElementById('testFlyingAudioBtn').addEventListener('click', () => {
-          const url = (document.getElementById('adminFlyingAudioUrl').value || '').trim();
-          if (!url) {
-            toast('Enter a Runway & Flying audio URL first to preview.', 'warning');
+          const src = (getSoundConfig().flyingAudioData || '').trim();
+          if (!src) {
+            toast('Upload a Flying audio file first to preview.', 'warning');
             return;
           }
           userHasInteracted = true;
@@ -6726,19 +6860,39 @@
           const flyEl = document.getElementById('flyingAudioEl');
           stopAllGameAudio();
           if (flyEl) {
-            flyEl.src = url;
+            flyEl.loop = true;
+            flyEl.src = src;
+            flyEl.currentTime = 0;
             flyEl.volume = 0.85;
             flyEl.muted = false;
             const p = flyEl.play();
-            if (p && p.catch) p.catch(() => toast('Could not play that audio URL.', 'error'));
+            if (p && p.catch) p.catch(() => toast('Could not play that audio file.', 'error'));
             setTimeout(() => stopTrack1Flying(), 2500);
-            toast('Previewing Runway/Flying audio (2.5s)...', 'info');
+            toast('Previewing Flying audio (2.5s)...', 'info');
           }
         });
+
+        document.getElementById('chooseCrashAudioBtn').addEventListener('click', () => {
+          document.getElementById('adminCrashAudioFile').click();
+        });
+        document.getElementById('adminCrashAudioFile').addEventListener('change', (e) => {
+          handleAdminAudioFileSelect('crash', e.target);
+        });
+        document.getElementById('removeCrashAudioBtn').addEventListener('click', () => {
+          const cfg = getSoundConfig();
+          cfg.crashAudioData = '';
+          cfg.crashAudioName = '';
+          cfg.crashAudioSize = 0;
+          saveSoundConfig(cfg);
+          document.getElementById('adminCrashAudioFile').value = '';
+          stopTrack2Crash();
+          renderAdminAudioSection();
+          toast('Crash sound removed — crash phase is now silent.', 'info');
+        });
         document.getElementById('testCrashAudioBtn').addEventListener('click', () => {
-          const url = (document.getElementById('adminCrashAudioUrl').value || '').trim();
-          if (!url) {
-            toast('Enter a Crash audio URL first to preview.', 'warning');
+          const src = (getSoundConfig().crashAudioData || '').trim();
+          if (!src) {
+            toast('Upload a Crash audio file first to preview.', 'warning');
             return;
           }
           userHasInteracted = true;
@@ -6746,12 +6900,12 @@
           const crashEl = document.getElementById('crashAudioEl');
           stopAllGameAudio();
           if (crashEl) {
-            crashEl.src = url;
+            crashEl.src = src;
             crashEl.currentTime = 0;
             crashEl.volume = 0.95;
             crashEl.muted = false;
             const p = crashEl.play();
-            if (p && p.catch) p.catch(() => toast('Could not play that audio URL.', 'error'));
+            if (p && p.catch) p.catch(() => toast('Could not play that audio file.', 'error'));
             toast('Previewing Crash sound effect!', 'info');
           }
         });
