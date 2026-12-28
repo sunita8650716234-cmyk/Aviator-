@@ -2767,7 +2767,7 @@
             <div class="card-header">
               <div>
                 <h3 class="card-title">Game Sound Engine (Direct Audio Upload)</h3>
-                <div class="card-subtitle">Upload any MP3/WAV/OGG from your phone or PC. Larger files are auto-trimmed to a crisp 3-second mono clip (~23 KB) so they fit safely inside Google Sheet&rsquo;s 50,000-character cell limit.</div>
+                <div class="card-subtitle">Upload any MP3/WAV/OGG. Auto-compresses Flying (~12 KB, 2.5s) &amp; Crash (~8 KB, 1.5s) so the entire database stays under 35,000 chars in Google Sheet A1.</div>
               </div>
             </div>
 
@@ -3022,6 +3022,7 @@
       let flyingAudioBlobUrl = '';
       let crashAudioBlobUrl = '';
       let flyingTestTimer = null;
+      let audioLocalProtectUntil = 0; // Prevents 3s GET poll from overwriting local audio for 10s after Admin upload/remove
       let lastFrameTs = 0;
       let virtualClock = 0;
       let crashHoldTimer = null;
@@ -3268,8 +3269,9 @@
       function saveSettings(s) { writeJSON(KEYS.settings, s); if (!isHydratingFromApi) pushDatabaseToAPI('settings'); }
       function getVideos() { return readJSON(KEYS.videos, []); }
       function saveVideos(list) { writeJSON(KEYS.videos, list); if (!isHydratingFromApi) pushDatabaseToAPI('videos'); }
-      const AUDIO_MAX_BYTES = 32768; // 32 KB safe cap (~43k Base64 chars) for Google Sheet single cell
-      const AUDIO_DIRECT_PASSTHROUGH_BYTES = 16384; // Files <= 16 KB stay original untouched MP3/audio
+      const AUDIO_FLYING_MAX_BYTES = 12288; // ~12 KB (~16,000 Base64 chars, 2.5s)
+      const AUDIO_CRASH_MAX_BYTES = 8192;   // ~8 KB (~11,000 Base64 chars, 1.5s)
+      const AUDIO_MAX_BYTES = 12288;
       const AUDIO_CHUNK_SIZE = 40000; // Safe under Google Sheet 50,000-char cell limit
 
       function splitAudioIntoChunks(str) {
@@ -3517,11 +3519,14 @@
           }
 
           if (
-            (data.soundConfig && typeof data.soundConfig === 'object') ||
-            Array.isArray(data.flyingAudioChunks) ||
-            Array.isArray(data.crashAudioChunks) ||
-            typeof data.flyingAudioData === 'string' ||
-            typeof data.crashAudioData === 'string'
+            Date.now() >= audioLocalProtectUntil &&
+            (
+              (data.soundConfig && typeof data.soundConfig === 'object') ||
+              Array.isArray(data.flyingAudioChunks) ||
+              Array.isArray(data.crashAudioChunks) ||
+              typeof data.flyingAudioData === 'string' ||
+              typeof data.crashAudioData === 'string'
+            )
           ) {
             const rawSc = (data.soundConfig && typeof data.soundConfig === 'object') ? data.soundConfig : {};
             // Prefer rejoining 40,000-char chunks so 100 KB audio reconstructs without truncation
@@ -4603,6 +4608,43 @@
       }
 
       /* ================= DUAL-TRACK CUSTOM AUDIO (BINARY BLOB URL PLAYBACK) ================= */
+      function ensurePlayableWavBytes(rawBytes) {
+        // If stored compact mono 8-bit PCM WAV has sampleRate < 8000 Hz, smoothly upsample 2x for 100% iOS Safari + Android compatibility
+        if (rawBytes.length < 44) return rawBytes;
+        const dv = new DataView(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength);
+        const isRiff = rawBytes[0] === 0x52 && rawBytes[1] === 0x49 && rawBytes[2] === 0x46 && rawBytes[3] === 0x46;
+        const isWave = rawBytes[8] === 0x57 && rawBytes[9] === 0x41 && rawBytes[10] === 0x56 && rawBytes[11] === 0x45;
+        if (!isRiff || !isWave) return rawBytes;
+        const audioFormat = dv.getUint16(20, true);
+        const numChannels = dv.getUint16(22, true);
+        const sampleRate = dv.getUint32(24, true);
+        const bitsPerSample = dv.getUint16(34, true);
+        if (audioFormat !== 1 || numChannels !== 1 || bitsPerSample !== 8 || sampleRate >= 8000 || sampleRate < 2000) {
+          return rawBytes;
+        }
+        const dataOffset = 44;
+        const inCount = rawBytes.length - dataOffset;
+        if (inCount < 2) return rawBytes;
+        const factor = 2; // 4800 -> 9600 Hz, 5300 -> 10600 Hz
+        const outRate = sampleRate * factor;
+        const outCount = inCount * factor;
+        const outBuf = new ArrayBuffer(44 + outCount);
+        const outView = new DataView(outBuf);
+        const outBytes = new Uint8Array(outBuf);
+        outBytes.set(rawBytes.subarray(0, 44), 0);
+        outView.setUint32(4, 36 + outCount, true);
+        outView.setUint32(24, outRate, true);
+        outView.setUint32(28, outRate, true);
+        outView.setUint32(40, outCount, true);
+        for (let i = 0; i < inCount; i++) {
+          const s0 = rawBytes[dataOffset + i];
+          const s1 = i + 1 < inCount ? rawBytes[dataOffset + i + 1] : s0;
+          outBytes[44 + i * 2] = s0;
+          outBytes[44 + i * 2 + 1] = Math.round((s0 + s1) * 0.5);
+        }
+        return outBytes;
+      }
+
       function base64ToBlobUrl(dataUrl) {
         if (!dataUrl || typeof dataUrl !== 'string') return '';
         const trimmed = dataUrl.trim();
@@ -4618,9 +4660,12 @@
         try {
           const binaryStr = atob(base64Body);
           const len = binaryStr.length;
-          const bytes = new Uint8Array(len);
+          let bytes = new Uint8Array(len);
           for (let i = 0; i < len; i++) {
             bytes[i] = binaryStr.charCodeAt(i);
+          }
+          if (mimeType.includes('wav')) {
+            bytes = ensurePlayableWavBytes(bytes);
           }
           const blob = new Blob([bytes], { type: mimeType });
           return URL.createObjectURL(blob);
@@ -6241,9 +6286,27 @@
         });
       }
 
-      /* Strictly used to decode, trim & resample Admin's uploaded audio file (never synthesizes sound).
-         Produces a universal 8 kHz mono 8-bit PCM WAV (~19–24 KB for 2.4–3.0s) compatible with iOS Safari & Android Chrome
-         and safe inside Google Sheet's 50,000-character cell limit. */
+      /* Resamples 8 kHz mono samples cleanly down to targetRate (box-average anti-aliasing) */
+      function downsampleMonoSamples(samples, srcRate, dstRate) {
+        if (dstRate >= srcRate) return samples;
+        const ratio = srcRate / dstRate;
+        const outLen = Math.max(1, Math.floor(samples.length / ratio));
+        const out = new Float32Array(outLen);
+        for (let i = 0; i < outLen; i++) {
+          const start = Math.floor(i * ratio);
+          const end = Math.min(samples.length, Math.max(start + 1, Math.floor((i + 1) * ratio)));
+          let sum = 0;
+          for (let j = start; j < end; j++) sum += samples[j];
+          out[i] = sum / (end - start);
+        }
+        return out;
+      }
+
+      /* Strictly used to decode, trim & compress Admin's uploaded audio file (never synthesizes sound).
+         OfflineAudioContext always renders at 8 kHz (universal iOS Safari + Android compatibility), then compacts to:
+         - Flying Music: ~12 KB (~16,000 Base64 chars, 2.5s mono 8-bit WAV)
+         - Crash Sound:  ~8 KB (~11,000 Base64 chars, 1.5s mono 8-bit WAV)
+         base64ToBlobUrl() transparently upsamples 2x on playback so every mobile browser plays natively. */
       async function compressUploadedAudioFile(file, slot) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
@@ -6258,22 +6321,25 @@
         } finally {
           if (decodeCtx.close) decodeCtx.close().catch(() => {});
         }
-        const targetSampleRate = 8000; // Safe universal minimum across iOS Safari + Android Chrome
-        const maxDurationSec = slot === 'flying' ? 2.6 : 2.0; // ~20.8 KB flying, ~16.0 KB crash => both fit in one 50k sheet cell
+        const renderRate = 8000; // Always safe in OfflineAudioContext across iOS Safari + Android Chrome
+        const maxDurationSec = slot === 'flying' ? 2.5 : 1.5;
+        const storedSampleRate = slot === 'flying' ? 4800 : 5300; // 2.5s => 12,044 B (~16k b64), 1.5s => 7,994 B (~10.7k b64)
         const durationSec = Math.max(0.25, Math.min(decoded.duration, maxDurationSec));
-        const frameCount = Math.max(1, Math.floor(durationSec * targetSampleRate));
-        const offlineCtx = new OfflineCtx(1, frameCount, targetSampleRate);
+        const frameCount = Math.max(1, Math.floor(durationSec * renderRate));
+        const offlineCtx = new OfflineCtx(1, frameCount, renderRate);
         const srcNode = offlineCtx.createBufferSource();
         srcNode.buffer = decoded;
         srcNode.connect(offlineCtx.destination);
         srcNode.start(0, 0, durationSec);
         const rendered = await offlineCtx.startRendering();
-        const wavBlob = encodeMono8BitWavBlob(rendered.getChannelData(0), targetSampleRate);
+        const compactSamples = downsampleMonoSamples(rendered.getChannelData(0), renderRate, storedSampleRate);
+        const wavBlob = encodeMono8BitWavBlob(compactSamples, storedSampleRate);
         const dataUrl = await blobToDataUrl(wavBlob);
         return { dataUrl, size: wavBlob.size, durationSec, compressed: true };
       }
 
-      function updateAdminAudioBadge(badgeEl, warnEl, hasAudio, name, sizeBytes) {
+      function updateAdminAudioBadge(badgeEl, warnEl, hasAudio, name, sizeBytes, slot) {
+        const slotMax = slot === 'crash' ? AUDIO_CRASH_MAX_BYTES : AUDIO_FLYING_MAX_BYTES;
         if (badgeEl) {
           if (hasAudio) {
             const label = name ? name : 'Uploaded audio';
@@ -6290,15 +6356,15 @@
           }
         }
         if (warnEl) {
-          if (hasAudio && sizeBytes > AUDIO_MAX_BYTES) {
-            warnEl.textContent = `File is ${formatFileSizeKb(sizeBytes)} (over 32 KB). Re-upload to auto-compress for Google Sheet sync.`;
+          if (hasAudio && sizeBytes > slotMax) {
+            warnEl.textContent = `File is ${formatFileSizeKb(sizeBytes)} (over ${formatFileSizeKb(slotMax)} target). Re-upload to auto-compress safely under Google Sheet A1 limit.`;
             warnEl.style.color = '#FFD600';
             warnEl.style.background = 'rgba(255, 214, 0, 0.1)';
             warnEl.style.borderColor = 'rgba(255, 214, 0, 0.3)';
             warnEl.classList.remove('hidden');
           } else if (hasAudio) {
             const approxChars = Math.round((sizeBytes * 4) / 3);
-            warnEl.textContent = `Ready for live sync (${formatFileSizeKb(sizeBytes)} · ~${Math.round(approxChars / 1000)}k chars · Blob playback enabled).`;
+            warnEl.textContent = `Synced safely (${formatFileSizeKb(sizeBytes)} · ~${Math.round(approxChars / 1000)}k chars · Blob playback ready).`;
             warnEl.style.color = '#4ADE80';
             warnEl.style.background = 'rgba(74, 222, 128, 0.08)';
             warnEl.style.borderColor = 'rgba(74, 222, 128, 0.25)';
@@ -6317,14 +6383,16 @@
           document.getElementById('flyingAudioSizeWarn'),
           Boolean(sc.flyingAudioData),
           sc.flyingAudioName,
-          sc.flyingAudioSize
+          sc.flyingAudioSize,
+          'flying'
         );
         updateAdminAudioBadge(
           document.getElementById('crashAudioNameBadge'),
           document.getElementById('crashAudioSizeWarn'),
           Boolean(sc.crashAudioData),
           sc.crashAudioName,
-          sc.crashAudioSize
+          sc.crashAudioSize,
+          'crash'
         );
       }
 
@@ -6336,9 +6404,10 @@
           fileInput.value = '';
           return;
         }
+        const slotMax = slot === 'crash' ? AUDIO_CRASH_MAX_BYTES : AUDIO_FLYING_MAX_BYTES;
         const warnEl = document.getElementById(slot === 'flying' ? 'flyingAudioSizeWarn' : 'crashAudioSizeWarn');
         if (warnEl) {
-          warnEl.textContent = `Processing ${file.name} (${formatFileSizeKb(file.size)})...`;
+          warnEl.textContent = `Compressing ${file.name} (${formatFileSizeKb(file.size)}) for Google Sheet A1...`;
           warnEl.style.color = '#FFD600';
           warnEl.style.background = 'rgba(255, 214, 0, 0.1)';
           warnEl.style.borderColor = 'rgba(255, 214, 0, 0.3)';
@@ -6347,29 +6416,22 @@
 
         try {
           let result;
-          if (file.size <= AUDIO_DIRECT_PASSTHROUGH_BYTES) {
+          if (file.size <= slotMax) {
             const dataUrl = await blobToDataUrl(file);
             if (!dataUrl.startsWith('data:audio/')) {
               throw new Error('Could not read that audio file.');
             }
             result = { dataUrl, size: file.size, compressed: false };
           } else {
-            try {
-              result = await compressUploadedAudioFile(file, slot);
-            } catch (compErr) {
-              if (file.size <= AUDIO_MAX_BYTES) {
-                const dataUrl = await blobToDataUrl(file);
-                if (!dataUrl.startsWith('data:audio/')) throw compErr;
-                result = { dataUrl, size: file.size, compressed: false };
-              } else {
-                throw new Error('File exceeds 32 KB limit and could not be auto-compressed in this browser.');
-              }
-            }
+            result = await compressUploadedAudioFile(file, slot);
           }
 
-          if (result.size > AUDIO_MAX_BYTES) {
-            throw new Error(`Compressed file is still ${formatFileSizeKb(result.size)} (over 32 KB limit).`);
+          if (result.size > slotMax) {
+            throw new Error(`Compressed audio is ${formatFileSizeKb(result.size)} (over ${formatFileSizeKb(slotMax)} cap).`);
           }
+
+          // Protect local audio state for 10 seconds so the 3s background GET poll never overwrites it during POST
+          audioLocalProtectUntil = Date.now() + 10000;
 
           const cfg = getSoundConfig();
           if (slot === 'flying') {
@@ -6387,9 +6449,9 @@
 
           const totalChars = JSON.stringify(buildCloudDatabasePayload()).length;
           if (result.compressed) {
-            toast(`Trimmed & synced ${file.name} → ${formatFileSizeKb(result.size)} WAV (sheet payload ~${Math.round(totalChars / 1000)}k/50k chars)!`, totalChars > 48000 ? 'warning' : 'success');
+            toast(`Saved ${file.name} → ${formatFileSizeKb(result.size)} WAV (sheet total ~${Math.round(totalChars / 1000)}k/50k chars)!`, totalChars > 35000 ? 'warning' : 'success');
           } else {
-            toast(`Selected: ${file.name} (${formatFileSizeKb(result.size)}) — synced live!`, totalChars > 48000 ? 'warning' : 'success');
+            toast(`Selected: ${file.name} (${formatFileSizeKb(result.size)}) — sheet total ~${Math.round(totalChars / 1000)}k/50k chars!`, totalChars > 35000 ? 'warning' : 'success');
           }
         } catch (err) {
           const msg = err && err.message ? err.message : 'Failed to process audio file.';
@@ -7128,6 +7190,7 @@
           handleAdminAudioFileSelect('flying', e.target);
         });
         document.getElementById('removeFlyingAudioBtn').addEventListener('click', () => {
+          audioLocalProtectUntil = Date.now() + 10000;
           const cfg = getSoundConfig();
           cfg.flyingAudioData = '';
           cfg.flyingAudioName = '';
@@ -7194,6 +7257,7 @@
           handleAdminAudioFileSelect('crash', e.target);
         });
         document.getElementById('removeCrashAudioBtn').addEventListener('click', () => {
+          audioLocalProtectUntil = Date.now() + 10000;
           const cfg = getSoundConfig();
           cfg.crashAudioData = '';
           cfg.crashAudioName = '';
