@@ -137,6 +137,132 @@
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
 
+    /* Animated Green Win / Red Loss Result Popups */
+    .result-popup-overlay {
+      position: fixed;
+      top: 18%;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      width: min(90vw, 340px);
+      pointer-events: none;
+    }
+
+    .result-popup {
+      pointer-events: auto;
+      cursor: pointer;
+      width: 100%;
+      border-radius: 18px;
+      padding: 18px 20px;
+      text-align: center;
+      color: #FFFFFF;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      animation: resultPopIn 0.28s cubic-bezier(0.18, 1.35, 0.32, 1) forwards;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    .result-popup.is-leaving {
+      animation: resultPopOut 0.24s ease forwards;
+    }
+
+    .result-popup.win {
+      background: linear-gradient(135deg, #28A745 0%, #1C7D32 100%);
+      box-shadow: 0 14px 40px rgba(40, 167, 69, 0.58), 0 0 28px rgba(40, 167, 69, 0.42);
+    }
+
+    .result-popup.loss {
+      background: linear-gradient(135deg, #DC3545 0%, #A71D2A 100%);
+      box-shadow: 0 14px 40px rgba(220, 53, 69, 0.58), 0 0 28px rgba(220, 53, 69, 0.42);
+    }
+
+    .result-popup-title {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      opacity: 0.96;
+      margin-bottom: 6px;
+    }
+
+    .result-popup-amount {
+      font-family: var(--font-mono);
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1.15;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+    }
+
+    .result-popup-hint {
+      font-size: 10.5px;
+      opacity: 0.78;
+      margin-top: 6px;
+      font-weight: 600;
+    }
+
+    @keyframes resultPopIn {
+      0% { opacity: 0; transform: scale(0.72) translateY(12px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    @keyframes resultPopOut {
+      0% { opacity: 1; transform: scale(1) translateY(0); }
+      100% { opacity: 0; transform: scale(0.86) translateY(-10px); }
+    }
+
+    /* Real vs Demo Pill Switcher */
+    .play-mode-switcher {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 10px;
+      padding: 4px;
+      background: #141518;
+      border: 1px solid #26272A;
+      border-radius: 999px;
+      width: 100%;
+    }
+
+    .play-mode-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-height: 36px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .play-mode-pill.active-real {
+      background: rgba(40, 167, 69, 0.2);
+      border-color: rgba(40, 167, 69, 0.72);
+      color: #4ADE80;
+      box-shadow: 0 0 14px rgba(40, 167, 69, 0.22);
+    }
+
+    .play-mode-pill.active-demo {
+      background: rgba(255, 214, 0, 0.18);
+      border-color: rgba(255, 214, 0, 0.72);
+      color: #FFD600;
+      box-shadow: 0 0 14px rgba(255, 214, 0, 0.2);
+    }
+
     /* ============ AUTH SCREEN ============ */
     .auth-screen {
       min-height: 100vh;
@@ -1942,6 +2068,7 @@
 </head>
 <body>
   <div id="toastContainer" aria-live="polite"></div>
+  <div id="resultPopupOverlay" class="result-popup-overlay hidden" role="status" aria-live="assertive"></div>
 
   <!-- ============ AUTH VIEW (PUBLIC) ============ -->
   <div id="authScreen" class="auth-screen hidden">
@@ -2088,6 +2215,12 @@
           <div class="video-meta-bar">
             <span id="videoSourceNote" class="truncate">Round #1 · Live Video Sync</span>
             <span id="crashRuleNote" class="tabular" style="white-space:nowrap;">Betting Window: 4.0s</span>
+          </div>
+
+          <!-- Real vs. Demo Pill Toggle -->
+          <div id="playModeSwitcher" class="play-mode-switcher" role="tablist" aria-label="Play Mode Switcher">
+            <button type="button" id="modeRealBtn" class="play-mode-pill active-real" role="tab" aria-selected="true">Real: ₹ <span id="modeRealBalance">0.00</span></button>
+            <button type="button" id="modeDemoBtn" class="play-mode-pill" role="tab" aria-selected="false">Demo: <span id="modeDemoBalance">100</span></button>
           </div>
 
           <!-- Two Stacked Independent Dark Charcoal Betting Cards (#1B1C1D) -->
@@ -2247,8 +2380,9 @@
           <p>Instant points, UPI QR deposits, and fast cash outs</p>
           <div class="vip-balance-card">
             <div>
-              <div class="vip-label">VIP 1 · AVAILABLE BALANCE</div>
+              <div class="vip-label">REAL WITHDRAWABLE BALANCE</div>
               <div id="walletMainBalance" class="vip-balance">₹ 0.00</div>
+              <div style="font-size:12px;color:#FFD600;margin-top:5px;font-weight:700;">Demo Balance (Non-Withdrawable): <span id="walletDemoBalance" class="tabular">100.00</span> Pts</div>
               <div style="font-size:12px;color:rgba(255,255,255,0.75);margin-top:4px;">Referral Earnings: <span id="walletRefEarned" class="tabular" style="color:var(--yellow);font-weight:700;">₹ 0.00</span></div>
             </div>
             <div class="vip-user-meta">
@@ -2337,7 +2471,8 @@
                   <input id="withdrawAmount" class="input tabular" type="number" min="500" max="1000" step="any" placeholder="Enter ₹500 to ₹1,000" required style="padding-right:74px;" />
                   <button type="button" id="withdrawMaxBtn" class="btn-sm btn-dark" style="position:absolute;right:6px;min-height:34px;">Max</button>
                 </div>
-                <span class="form-note">Available: <strong id="withdrawAvailBalance" class="tabular" style="color:var(--text-primary);">₹ 0.00</strong> · Daily left: <strong id="withdrawDailyRemaining" class="tabular" style="color:var(--yellow);">₹ 1,500.00</strong> / ₹1,500</span>
+                <span class="form-note">Real Withdrawable: <strong id="withdrawAvailBalance" class="tabular" style="color:var(--text-primary);">₹ 0.00</strong> · Daily left: <strong id="withdrawDailyRemaining" class="tabular" style="color:var(--yellow);">₹ 1,500.00</strong> / ₹1,500</span>
+                <span class="form-note" style="color:#FFD600;margin-top:3px;display:block;">Demo Balance (Non-Withdrawable): <strong id="withdrawDemoBalance" class="tabular">100.00</strong> Pts — demo points &amp; winnings cannot be withdrawn or transferred to Real Balance.</span>
               </div>
               <div class="field">
                 <label for="withdrawPayout">Your UPI ID / Bank Details</label>
@@ -2951,9 +3086,11 @@
         bets: 'dream_bet_history',
         emergencyCrash: 'dream_emergency_crash',
         soundConfig: 'dream_sound_config',
-        flightConfig: 'dream_flight_config'
+        flightConfig: 'dream_flight_config',
+        playMode: 'dream_play_mode'
       };
 
+      const DEMO_INITIAL_POINTS = 100;
       const API_URL = "https://script.google.com/macros/s/AKfycbyhyk7YdPcKqGcvvpyFeZ3CYD1d9lPHNE8NzfMK-ONcZijt3ebzzNBOkfExD8YGyQQf/exec";
       const APP_VERSION = "aviator_v1";
       const SYNC_POLL_MS = 3000;
@@ -2993,11 +3130,13 @@
       let confirmCallback = null;
 
       // Game Engine State (2 independent betting panels)
+      let activePlayMode = localStorage.getItem(KEYS.playMode) === 'demo' ? 'demo' : 'real';
+      let resultPopupTimer = null;
       let roundNumber = 1;
       let roundState = 'OPEN'; // 'OPEN' | 'FLYING' | 'CRASHED' | 'STANDBY'
       const betPanels = [
-        { controlMode: 'bet', betState: 'IDLE', activeBetAmount: 0, activeBetWonAmount: 0, betId: null },
-        { controlMode: 'bet', betState: 'IDLE', activeBetAmount: 0, activeBetWonAmount: 0, betId: null }
+        { controlMode: 'bet', betState: 'IDLE', activeBetAmount: 0, activeBetWonAmount: 0, betId: null, walletMode: 'real' },
+        { controlMode: 'bet', betState: 'IDLE', activeBetAmount: 0, activeBetWonAmount: 0, betId: null, walletMode: 'real' }
       ];
       let currentMultiplier = 1.00;
       let currentRoundTime = 0.0;
@@ -3129,6 +3268,46 @@
         }, 3200);
       }
 
+      function dismissResultPopup() {
+        const overlay = document.getElementById('resultPopupOverlay');
+        if (!overlay) return;
+        if (resultPopupTimer) {
+          clearTimeout(resultPopupTimer);
+          resultPopupTimer = null;
+        }
+        const card = overlay.querySelector('.result-popup');
+        if (card) {
+          card.classList.add('is-leaving');
+          setTimeout(() => {
+            overlay.innerHTML = '';
+            overlay.classList.add('hidden');
+          }, 230);
+        } else {
+          overlay.innerHTML = '';
+          overlay.classList.add('hidden');
+        }
+      }
+
+      function showResultPopup(type, title, amountText) {
+        const overlay = document.getElementById('resultPopupOverlay');
+        if (!overlay) return;
+        if (resultPopupTimer) {
+          clearTimeout(resultPopupTimer);
+          resultPopupTimer = null;
+        }
+        overlay.innerHTML = `
+          <div class="result-popup ${type === 'win' ? 'win' : 'loss'}" role="alert">
+            <div class="result-popup-title">${esc(title)}</div>
+            <div class="result-popup-amount">${esc(amountText)}</div>
+            <div class="result-popup-hint">Tap to dismiss</div>
+          </div>
+        `;
+        overlay.classList.remove('hidden');
+        const card = overlay.querySelector('.result-popup');
+        if (card) card.addEventListener('click', dismissResultPopup);
+        resultPopupTimer = setTimeout(dismissResultPopup, 3000);
+      }
+
       function copyText(text, label) {
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).then(() => toast(label + ' copied!', 'success')).catch(() => fallbackCopy(text, label));
@@ -3253,6 +3432,29 @@
         }
         const nonceRaw = localStorage.getItem(KEYS.emergencyCrash);
         if (nonceRaw) lastHandledCrashNonce = nonceRaw;
+
+        // One-time migration: grant 100 non-withdrawable Demo Points to any existing local user without demoGranted
+        const localUsers = getUsers();
+        if (ensureDemoPointsMigrated(localUsers)) {
+          writeJSON(KEYS.users, localUsers);
+        }
+      }
+
+      function ensureDemoPointsMigrated(usersArr) {
+        if (!Array.isArray(usersArr)) return false;
+        let changed = false;
+        usersArr.forEach(u => {
+          if (!u || typeof u !== 'object') return;
+          if (!u.demoGranted) {
+            u.demoBalance = DEMO_INITIAL_POINTS;
+            u.demoGranted = true;
+            changed = true;
+          } else if (typeof u.demoBalance !== 'number' || !Number.isFinite(u.demoBalance)) {
+            u.demoBalance = 0;
+            changed = true;
+          }
+        });
+        return changed;
       }
 
       function getUsers() { return readJSON(KEYS.users, []); }
@@ -3474,9 +3676,11 @@
         const prevUrl = (prevVideo && !prevVideo.isLocal) ? (prevVideo.url || '') : '';
         const prevLocalKey = (prevVideo && prevVideo.isLocal) ? (prevVideo.localKey || '') : '';
 
+        let demoMigratedRemote = false;
         isHydratingFromApi = true;
         try {
           const usersArr = normalizeRemoteUsers(data.users);
+          demoMigratedRemote = ensureDemoPointsMigrated(usersArr);
           writeJSON(KEYS.users, usersArr);
 
           if (Array.isArray(data.depositRequests)) writeJSON(KEYS.deposits, data.depositRequests);
@@ -3624,6 +3828,9 @@
             currentVideoObj = Object.assign({}, currentVideoObj, nextVideo);
           }
           refreshAllUserUI();
+          if (demoMigratedRemote) {
+            pushDatabaseToAPI('demoMigration');
+          }
         }
         return true;
       }
@@ -4074,6 +4281,8 @@
           mobile: mobile,
           password: password,
           balance: 0,
+          demoBalance: DEMO_INITIAL_POINTS,
+          demoGranted: true,
           myReferralCode: generateUniqueReferralCode(mobile),
           referredBy: referredBy,
           firstDepositDone: false,
@@ -4237,21 +4446,55 @@
         `).join('');
       }
 
+      function setActivePlayMode(mode) {
+        activePlayMode = mode === 'demo' ? 'demo' : 'real';
+        localStorage.setItem(KEYS.playMode, activePlayMode);
+        refreshUserBalances();
+        updateAllBetButtonsUI();
+      }
+
       function refreshUserBalances() {
         const user = getCurrentUser();
         if (!user) return;
-        const balStr = fmtMoney(user.balance);
+        const realBal = Number(user.balance) || 0;
+        const demoBal = Number(user.demoBalance) || 0;
+        const balStr = fmtMoney(realBal);
+        const demoStr = fmtMoney(demoBal);
+        const demoShort = Number.isInteger(demoBal) ? String(demoBal) : demoStr;
+
+        const isDemo = activePlayMode === 'demo';
         document.getElementById('headerUserName').textContent = user.name;
         document.getElementById('headerAvatar').textContent = (user.name[0] || 'A').toUpperCase();
         document.getElementById('topWalletBalance').textContent = '₹ ' + balStr;
-        document.getElementById('subHeaderBalance').textContent = balStr;
-        document.getElementById('betPanelBalance').textContent = '₹ ' + balStr;
+        document.getElementById('subHeaderBalance').textContent = isDemo ? demoStr : balStr;
+        document.getElementById('betPanelBalance').textContent = isDemo ? (demoStr + ' Demo') : ('₹ ' + balStr);
         document.getElementById('walletMainBalance').textContent = '₹ ' + balStr;
+        const walletDemoEl = document.getElementById('walletDemoBalance');
+        if (walletDemoEl) walletDemoEl.textContent = demoStr;
         document.getElementById('walletRefEarned').textContent = '₹ ' + fmtMoney(user.referralEarnings);
         document.getElementById('walletUserName').textContent = user.name;
         document.getElementById('walletUserMobile').textContent = user.mobile;
         document.getElementById('withdrawAvailBalance').textContent = '₹ ' + balStr;
+        const withdrawDemoEl = document.getElementById('withdrawDemoBalance');
+        if (withdrawDemoEl) withdrawDemoEl.textContent = demoStr;
         document.getElementById('profileBalanceStat').textContent = '₹ ' + balStr;
+
+        // Real vs Demo Pill Switcher
+        const modeRealBtn = document.getElementById('modeRealBtn');
+        const modeDemoBtn = document.getElementById('modeDemoBtn');
+        const modeRealBalEl = document.getElementById('modeRealBalance');
+        const modeDemoBalEl = document.getElementById('modeDemoBalance');
+        if (modeRealBalEl) modeRealBalEl.textContent = balStr;
+        if (modeDemoBalEl) modeDemoBalEl.textContent = demoShort;
+        if (modeRealBtn) {
+          modeRealBtn.classList.toggle('active-real', !isDemo);
+          modeRealBtn.setAttribute('aria-selected', String(!isDemo));
+        }
+        if (modeDemoBtn) {
+          modeDemoBtn.classList.toggle('active-demo', isDemo);
+          modeDemoBtn.setAttribute('aria-selected', String(isDemo));
+        }
+
         renderLiveBetsPanel();
         renderSupportTickets();
       }
@@ -4276,12 +4519,13 @@
           return;
         }
         el.innerHTML = list.map(b => {
+          const isDemoBet = b.walletMode === 'demo';
           const statusCls = b.status === 'WON' ? 'status-won' : b.status === 'CRASHED' ? 'status-crashed' : 'status-pending';
           const rightText = b.status === 'WON'
-            ? `+₹ ${fmtMoney(b.payout)} (${Number(b.multiplier).toFixed(2)}x)`
+            ? (isDemoBet ? `+${fmtMoney(b.payout)} Demo (${Number(b.multiplier).toFixed(2)}x)` : `+₹ ${fmtMoney(b.payout)} (${Number(b.multiplier).toFixed(2)}x)`)
             : b.status === 'CRASHED'
-              ? `-₹ ${fmtMoney(b.amount)}`
-              : `₹ ${fmtMoney(b.amount)}`;
+              ? (isDemoBet ? `-${fmtMoney(b.amount)} Demo` : `-₹ ${fmtMoney(b.amount)}`)
+              : (isDemoBet ? `${fmtMoney(b.amount)} Demo` : `₹ ${fmtMoney(b.amount)}`);
           return `
             <div class="list-row">
               <div>
@@ -4974,8 +5218,12 @@
         let refundedTotal = 0;
         const bets = getBets();
         let betsChanged = false;
+        let refundReal = 0;
+        let refundDemo = 0;
         betPanels.forEach(p => {
           if (p.betState === 'BET_PLACED' && p.activeBetAmount > 0) {
+            if (p.walletMode === 'demo') refundDemo += p.activeBetAmount;
+            else refundReal += p.activeBetAmount;
             refundedTotal += p.activeBetAmount;
             if (p.betId) {
               const b = bets.find(x => x.id === p.betId);
@@ -4991,14 +5239,17 @@
           p.activeBetAmount = 0;
           p.activeBetWonAmount = 0;
           p.betId = null;
+          p.walletMode = activePlayMode;
         });
         if (refundedTotal > 0 && user) {
           updateUserRecord(user.mobile, (u) => {
-            u.balance = Number((u.balance + refundedTotal).toFixed(2));
+            if (refundReal > 0) u.balance = Number(((Number(u.balance) || 0) + refundReal).toFixed(2));
+            if (refundDemo > 0) u.demoBalance = Number(((Number(u.demoBalance) || 0) + refundDemo).toFixed(2));
           });
           if (betsChanged) saveBets(bets);
           refreshUserBalances();
-          toast('Round reset · Refunded ₹ ' + fmtMoney(refundedTotal), 'info');
+          if (refundReal > 0) toast('Round reset · Refunded ₹ ' + fmtMoney(refundReal), 'info');
+          if (refundDemo > 0) toast('Round reset · Refunded ' + fmtMoney(refundDemo) + ' Demo Pts', 'info');
         }
       }
 
@@ -5190,13 +5441,15 @@
         playTrack2Crash();
 
         // Every panel with an active Orange button loses its deducted bet independently
-        let lostTotal = 0;
+        let lostRealTotal = 0;
+        let lostDemoTotal = 0;
         let lostPanels = 0;
         const bets = getBets();
         betPanels.forEach(p => {
           if (p.betState === 'BET_PLACED') {
             p.betState = 'CRASHED';
-            lostTotal += p.activeBetAmount;
+            if (p.walletMode === 'demo') lostDemoTotal += p.activeBetAmount;
+            else lostRealTotal += p.activeBetAmount;
             lostPanels++;
             if (p.betId) {
               const b = bets.find(x => x.id === p.betId);
@@ -5209,7 +5462,16 @@
         });
         if (lostPanels > 0) {
           saveBets(bets);
-          toast('CRASHED @ ' + crashMult.toFixed(2) + 'x! Lost ₹ ' + fmtMoney(lostTotal), 'error');
+          // Combine Panel 1 + Panel 2 losses into a single crisp Red Loss Popup
+          let lossLabel = '';
+          if (lostRealTotal > 0 && lostDemoTotal > 0) {
+            lossLabel = `-₹ ${fmtMoney(lostRealTotal)} · -${fmtMoney(lostDemoTotal)} Demo Pts`;
+          } else if (lostDemoTotal > 0) {
+            lossLabel = `-${fmtMoney(lostDemoTotal)} Demo Pts`;
+          } else {
+            lossLabel = `-₹ ${fmtMoney(lostRealTotal)}`;
+          }
+          showResultPopup('loss', `FLEW AWAY! @ ${crashMult.toFixed(2)}x`, lossLabel);
         }
 
         // Automatically clear completed Scheduled Override or Instant Override, resuming continuous random rounds
@@ -5838,37 +6100,41 @@
 
         if (p.betState === 'BET_PLACED') {
           const livePayout = Number((p.activeBetAmount * currentMultiplier).toFixed(2));
+          const unit = p.walletMode === 'demo' ? ' Demo' : ' INR';
           btn.classList.add('state-cashout');
           btn.disabled = false;
           label.textContent = 'CASH OUT';
           sub.textContent = currentRoundTime > BET_LOCK_SECONDS
-            ? fmtMoney(livePayout) + ' INR'
-            : fmtMoney(p.activeBetAmount) + ' INR';
+            ? fmtMoney(livePayout) + unit
+            : fmtMoney(p.activeBetAmount) + unit;
           return;
         }
 
         if (p.betState === 'WON') {
+          const unit = p.walletMode === 'demo' ? ' Demo' : ' INR';
           btn.classList.add('state-won');
           btn.disabled = true;
           label.textContent = 'WON!';
-          sub.textContent = '+' + fmtMoney(p.activeBetWonAmount) + ' INR';
+          sub.textContent = '+' + fmtMoney(p.activeBetWonAmount) + unit;
           return;
         }
 
         if (p.betState === 'CRASHED') {
+          const unit = p.walletMode === 'demo' ? ' Demo' : ' INR';
           btn.classList.add('state-crashed');
           btn.disabled = true;
           label.textContent = 'CRASHED!';
-          sub.textContent = '-' + fmtMoney(p.activeBetAmount) + ' INR';
+          sub.textContent = '-' + fmtMoney(p.activeBetAmount) + unit;
           return;
         }
 
         // IDLE state
         if (roundState === 'OPEN' && currentRoundTime <= BET_LOCK_SECONDS) {
+          const unit = activePlayMode === 'demo' ? ' Demo' : ' INR';
           btn.classList.add('state-bet');
           btn.disabled = false;
-          label.textContent = 'BET';
-          sub.textContent = fmtMoney(selAmt) + ' INR';
+          label.textContent = activePlayMode === 'demo' ? 'DEMO BET' : 'BET';
+          sub.textContent = fmtMoney(selAmt) + unit;
         } else if (roundState === 'STANDBY') {
           btn.classList.add('state-locked');
           btn.disabled = true;
@@ -5904,17 +6170,24 @@
             toast('Enter a valid bet amount.', 'warning');
             return;
           }
-          if (amt > user.balance) {
-            toast('Insufficient balance! Add money in Aviator Wallet.', 'error');
+          const isDemo = activePlayMode === 'demo';
+          const avail = isDemo ? (Number(user.demoBalance) || 0) : (Number(user.balance) || 0);
+          if (amt > avail) {
+            toast(isDemo ? 'Insufficient Demo Points!' : 'Insufficient balance! Add money in Aviator Wallet.', 'error');
             return;
           }
 
-          // Deduct immediately from Wallet balance
+          // Deduct strictly from the active wallet (never mixing Real and Demo)
           updateUserRecord(user.mobile, (u) => {
-            u.balance = Number((u.balance - amt).toFixed(2));
+            if (isDemo) {
+              u.demoBalance = Number(((Number(u.demoBalance) || 0) - amt).toFixed(2));
+            } else {
+              u.balance = Number(((Number(u.balance) || 0) - amt).toFixed(2));
+            }
           });
 
           p.activeBetAmount = amt;
+          p.walletMode = isDemo ? 'demo' : 'real';
           p.betState = 'BET_PLACED';
           const betId = uid('bet');
           p.betId = betId;
@@ -5924,6 +6197,7 @@
             id: betId,
             userMobile: user.mobile,
             panel: idx + 1,
+            walletMode: p.walletMode,
             amount: amt,
             multiplier: 1.00,
             payout: 0,
@@ -5932,19 +6206,24 @@
           });
           saveBets(bets.slice(0, 120));
 
-          toast('Panel ' + (idx + 1) + ' bet placed: ₹ ' + fmtMoney(amt), 'success');
+          toast('Panel ' + (idx + 1) + (isDemo ? ' Demo bet placed: ' + fmtMoney(amt) + ' Pts' : ' bet placed: ₹ ' + fmtMoney(amt)), 'success');
           refreshUserBalances();
           updateBetButtonUI(idx);
           return;
         }
 
-        // Cash Out while Orange & before Crash
+        // Cash Out while Orange & before Crash (strictly credits the wallet used to place the bet)
         if (p.betState === 'BET_PLACED' && roundState !== 'CRASHED') {
           const mult = Math.max(1.00, currentMultiplier);
           const payout = Number((p.activeBetAmount * mult).toFixed(2));
+          const isDemo = p.walletMode === 'demo';
 
           updateUserRecord(user.mobile, (u) => {
-            u.balance = Number((u.balance + payout).toFixed(2));
+            if (isDemo) {
+              u.demoBalance = Number(((Number(u.demoBalance) || 0) + payout).toFixed(2));
+            } else {
+              u.balance = Number(((Number(u.balance) || 0) + payout).toFixed(2));
+            }
           });
 
           p.betState = 'WON';
@@ -5961,7 +6240,11 @@
             }
           }
 
-          toast('Panel ' + (idx + 1) + ' WON! +₹ ' + fmtMoney(payout) + ' at ' + mult.toFixed(2) + 'x', 'success');
+          showResultPopup(
+            'win',
+            `YOU CASHED OUT! (${mult.toFixed(2)}x)`,
+            isDemo ? `+${fmtMoney(payout)} Demo Pts` : `+₹ ${fmtMoney(payout)}`
+          );
           refreshUserBalances();
           renderUserBets('gameMyBetsList', 12);
           updateBetButtonUI(idx);
@@ -6922,6 +7205,14 @@
             });
           });
           document.getElementById('betActionBtn' + idx).addEventListener('click', () => handleBetActionClick(idx));
+        });
+
+        // Real vs Demo Pill Switcher
+        document.getElementById('modeRealBtn').addEventListener('click', () => {
+          setActivePlayMode('real');
+        });
+        document.getElementById('modeDemoBtn').addEventListener('click', () => {
+          setActivePlayMode('demo');
         });
 
         // Live Bets Tabs (All Bets | My Bets | Previous)
