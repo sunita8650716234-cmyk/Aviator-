@@ -2140,35 +2140,52 @@
       color: var(--text-muted);
       margin-top: 2px;
     }
-    .dep-ss-wrap {
-      margin: 10px 0 4px;
-    }
-    .dep-ss-label {
+    .dep-utr-ss-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      font-size: 11.5px;
-      font-weight: 600;
-      color: var(--text-secondary);
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 8px;
     }
-    .dep-ss-full-img {
-      width: 100%;
-      max-height: 420px;
+    .dep-ss-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .dep-ss-thumb {
+      max-height: 70px;
+      width: auto;
+      max-width: 110px;
+      display: block;
       object-fit: contain;
       background: #000000;
-      border-radius: 10px;
+      border-radius: 8px;
       border: 1px solid #3A3B3C;
-      margin: 10px 0;
-      display: block;
-      cursor: zoom-in;
-      transition: border-color 0.16s ease;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.15s ease, border-color 0.15s ease;
     }
-    .dep-ss-full-img:hover {
-      border-color: var(--yellow);
+    .dep-ss-thumb:hover {
+      transform: scale(1.04);
+      border-color: #FFD600;
+    }
+    .btn-ss-view {
+      background: linear-gradient(135deg, #2563EB, #3B82F6);
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 214, 0, 0.55);
+      box-shadow: 0 2px 10px rgba(37, 99, 235, 0.35);
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .btn-ss-view:hover {
+      filter: brightness(1.08);
     }
     .dep-ss-missing {
-      margin-top: 8px;
+      margin-top: 6px;
       font-size: 11.5px;
       color: var(--text-muted);
       font-style: italic;
@@ -3844,7 +3861,16 @@
             qrCodeUrl: settings.qrCodeUrl || '',
             qrIsDataUrl: Boolean(settings.qrIsDataUrl)
           },
-          depositRequests: getDeposits(),
+          depositRequests: getDeposits().map(d => {
+            if (!d || typeof d !== 'object') return d;
+            const copy = Object.assign({}, d);
+            const ss = copy.screenshot || copy.screenshotData || '';
+            if (ss) {
+              copy.screenshot = ss;
+              delete copy.screenshotData; // avoid duplicating base64 string inside Google Sheet cell
+            }
+            return copy;
+          }),
           withdrawRequests: getWithdrawals(),
           multiplierHistory: getHistory(),
           betHistory: getBets().slice(0, 100),
@@ -3854,6 +3880,23 @@
           flightConfig: getFlightConfig(),
           emergencyCrashNonce: localStorage.getItem(KEYS.emergencyCrash) || ''
         };
+      }
+
+      function buildSafeCloudPayload() {
+        const payload = buildCloudDatabasePayload();
+        // Guard against Google Sheet 50,000-character single-cell limit:
+        // preserve all PENDING deposit screenshots first; drop screenshots only from oldest processed deposits if needed.
+        if (JSON.stringify(payload).length > 48000 && Array.isArray(payload.depositRequests)) {
+          for (let i = payload.depositRequests.length - 1; i >= 0; i--) {
+            const dep = payload.depositRequests[i];
+            if (dep && dep.status !== 'PENDING' && dep.screenshot) {
+              delete dep.screenshot;
+              delete dep.screenshotData;
+              if (JSON.stringify(payload).length <= 48000) break;
+            }
+          }
+        }
+        return payload;
       }
 
       function normalizeRemoteUsers(remoteUsers) {
@@ -4042,7 +4085,7 @@
         apiPushInFlight = true;
         lastLocalPushAt = Date.now();
         try {
-          const payload = buildCloudDatabasePayload();
+          const payload = buildSafeCloudPayload();
           const res = await fetch(API_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -4888,7 +4931,15 @@
       let activeScreenshotDepId = '';
 
       function isValidImageDataUrl(val) {
-        return typeof val === 'string' && /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(val);
+        if (typeof val !== 'string') return false;
+        const clean = val.trim();
+        return /^data:image\/(jpeg|jpg|png|webp|gif|bmp);base64,[A-Za-z0-9+/=\s]+$/i.test(clean);
+      }
+
+      function normalizeDepositScreenshot(dep) {
+        if (!dep || typeof dep !== 'object') return '';
+        const raw = dep.screenshot || dep.screenshotData || '';
+        return typeof raw === 'string' ? raw.trim() : '';
       }
 
       function estimateDataUrlBytes(dataUrl) {
@@ -5054,7 +5105,7 @@
           userMobile: user.mobile,
           amount: Number(amt.toFixed(2)),
           utr: utr,
-          screenshotData: pendingDepositScreenshotData,
+          screenshot: pendingDepositScreenshotData,
           screenshotSize: pendingDepositScreenshotSize,
           status: 'PENDING',
           bonusCredited: false,
@@ -7247,32 +7298,30 @@
         } else {
           depEl.innerHTML = filteredDeps.map(d => {
             const cls = d.status === 'APPROVED' ? 'status-approved' : d.status === 'REJECTED' ? 'status-rejected' : 'status-pending';
-            const ssData = d.screenshotData || d.screenshot || '';
+            const ssData = normalizeDepositScreenshot(d);
             const hasSS = isValidImageDataUrl(ssData);
-            const ssSizeKb = hasSS ? ((d.screenshotSize || estimateDataUrlBytes(ssData)) / 1024).toFixed(1) : '';
             return `
               <div class="req-item">
                 <div class="req-item-top">
-                  <div>
+                  <div style="min-width:0;flex:1;">
                     <div style="font-weight:700;">${esc(d.userName)} <span class="tabular" style="color:var(--text-secondary);font-weight:500;">(${esc(d.userMobile)})</span></div>
-                    <div style="font-size:12px;color:var(--text-muted);" class="tabular">UTR: <strong style="color:var(--text-primary);">${esc(d.utr)}</strong> · ${esc(fmtDate(d.createdAt))}</div>
+                    <div class="dep-utr-ss-row">
+                      <div style="font-size:12px;color:var(--text-muted);" class="tabular">UTR: <strong style="color:var(--text-primary);">${esc(d.utr)}</strong> · ${esc(fmtDate(d.createdAt))}</div>
+                      ${hasSS ? `
+                        <div class="dep-ss-inline">
+                          <img src="${ssData}" alt="Payment screenshot for UTR ${esc(d.utr)}" class="dep-ss-thumb" data-dep-view-ss="${esc(d.id)}" />
+                          <button type="button" class="btn-sm btn-ss-view" data-dep-view-ss="${esc(d.id)}">View Payment SS</button>
+                        </div>
+                      ` : `
+                        <span class="dep-ss-missing">No payment SS attached</span>
+                      `}
+                    </div>
                   </div>
-                  <div style="text-align:right;">
+                  <div style="text-align:right;flex-shrink:0;">
                     <div class="tabular" style="font-size:16px;font-weight:800;color:var(--yellow);">₹ ${fmtMoney(d.amount)}</div>
                     <div class="status-text ${cls}">${esc(d.status)}</div>
                   </div>
                 </div>
-                ${hasSS ? `
-                  <div class="dep-ss-wrap">
-                    <div class="dep-ss-label">
-                      <span>Payment Screenshot</span>
-                      <span class="tabular" style="color:var(--text-muted);">${ssSizeKb} KB · Tap image to zoom</span>
-                    </div>
-                    <img src="${ssData}" alt="Payment screenshot for UTR ${esc(d.utr)}" class="dep-ss-full-img" data-dep-view-ss="${esc(d.id)}" />
-                  </div>
-                ` : `
-                  <div class="dep-ss-missing">No payment screenshot attached.</div>
-                `}
                 ${d.status === 'PENDING' ? `
                   <div class="req-actions">
                     <button type="button" class="btn-sm btn-green" data-dep-approve="${esc(d.id)}">Approve (Add Points + 20% Ref Bonus)</button>
@@ -7320,7 +7369,7 @@
 
       function openScreenshotModal(depId) {
         const dep = getDeposits().find(d => d.id === depId);
-        const ssData = dep ? (dep.screenshotData || dep.screenshot || '') : '';
+        const ssData = normalizeDepositScreenshot(dep);
         if (!dep || !isValidImageDataUrl(ssData)) {
           toast('Payment screenshot not available for this deposit.', 'warning');
           return;
