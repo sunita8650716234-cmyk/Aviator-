@@ -2064,6 +2064,153 @@
       .bet-action-label { font-size: 15px; }
       .bet-action-sub { font-size: 12px; }
     }
+
+    /* Payment Screenshot (SS) Upload & Admin Preview */
+    .ss-upload-box {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 14px 12px;
+      border-radius: 12px;
+      border: 1.5px dashed rgba(255, 214, 0, 0.45);
+      background: rgba(255, 214, 0, 0.04);
+      color: var(--text-primary);
+      cursor: pointer;
+      text-align: center;
+      transition: border-color 0.18s ease, background 0.18s ease;
+    }
+    .ss-upload-box:hover,
+    .ss-upload-box:focus-within {
+      border-color: var(--yellow);
+      background: rgba(255, 214, 0, 0.09);
+    }
+    .ss-upload-box input[type="file"] {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .ss-upload-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--yellow);
+    }
+    .ss-upload-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .ss-preview-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+    }
+    .ss-preview-thumb {
+      width: 54px;
+      height: 54px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1px solid rgba(255, 214, 0, 0.4);
+      background: #0A0B0E;
+      flex-shrink: 0;
+    }
+    .ss-preview-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .ss-preview-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: #4ADE80;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ss-preview-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .dep-ss-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+      padding: 8px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+    }
+    .dep-ss-thumb {
+      width: 48px;
+      height: 48px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1px solid rgba(255, 214, 0, 0.45);
+      background: #0A0B0E;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .dep-ss-thumb:hover {
+      transform: scale(1.05);
+      border-color: var(--yellow);
+    }
+    .dep-ss-missing {
+      margin-top: 8px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-style: italic;
+    }
+    .ss-modal-card {
+      width: 100%;
+      max-width: 520px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .ss-modal-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .ss-modal-body {
+      background: #0A0B0E;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      max-height: 64vh;
+    }
+    .ss-modal-img {
+      display: block;
+      max-width: 100%;
+      max-height: 60vh;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      border-radius: 8px;
+    }
+    .ss-modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
   </style>
 </head>
 <body>
@@ -2443,8 +2590,29 @@
                 <input id="depositUtr" class="input tabular" type="text" inputmode="numeric" maxlength="12" placeholder="Enter exact 12-digit UTR" required />
                 <span class="form-note">First deposit with a referral code unlocks +20% bonus for both users upon approval.</span>
               </div>
+              <div class="field">
+                <label for="depositScreenshot">Upload Payment Screenshot (SS) <span style="color:#F87171;">*</span></label>
+                <div class="ss-upload-box" id="depositScreenshotDropzone">
+                  <input id="depositScreenshot" type="file" accept="image/*" required />
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFD600" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="3" width="18" height="18" rx="3" />
+                    <circle cx="8.5" cy="8.5" r="1.5" />
+                    <path d="M21 15l-5-5L5 21" />
+                  </svg>
+                  <span class="ss-upload-title" id="depositScreenshotBtnLabel">Tap to Upload Payment Screenshot</span>
+                  <span class="ss-upload-sub">JPG / PNG · Auto-compressed for fast verification</span>
+                </div>
+                <div id="depositScreenshotPreviewWrap" class="ss-preview-wrap hidden">
+                  <img id="depositScreenshotPreview" class="ss-preview-thumb" alt="Payment screenshot preview" />
+                  <div class="ss-preview-info">
+                    <div id="depositScreenshotName" class="ss-preview-name">Screenshot ready</div>
+                    <div id="depositScreenshotMeta" class="ss-preview-meta tabular"></div>
+                  </div>
+                  <button type="button" id="clearDepositScreenshotBtn" class="btn-sm btn-dark" style="min-height:32px;padding:0 10px;">Remove</button>
+                </div>
+              </div>
               <div id="depositError" class="form-error hidden"></div>
-              <button type="submit" class="btn-primary btn-yellow">Submit Deposit Request</button>
+              <button type="submit" id="submitDepositBtn" class="btn-primary btn-yellow">Submit Deposit Request</button>
             </form>
           </div>
 
@@ -3066,6 +3234,23 @@
         <button type="button" id="confirmCancelBtn" class="btn-sm btn-dark" style="min-height:40px;padding:0 16px;">Cancel</button>
         <button type="button" id="confirmOkBtn" class="btn-sm btn-red" style="min-height:40px;padding:0 16px;">Confirm</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Payment Screenshot Preview Modal (Admin) -->
+  <div id="screenshotModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Payment Screenshot Preview">
+    <div class="modal-card ss-modal-card">
+      <div class="ss-modal-header">
+        <div>
+          <h3 id="screenshotModalTitle" class="font-display" style="font-size:17px;font-weight:800;margin-bottom:2px;">Payment Screenshot</h3>
+          <p id="screenshotModalMeta" class="tabular" style="font-size:12px;color:var(--text-secondary);"></p>
+        </div>
+        <button type="button" id="closeScreenshotModalBtn" class="btn-sm btn-dark" style="min-height:36px;padding:0 12px;">Close</button>
+      </div>
+      <div class="ss-modal-body">
+        <img id="screenshotModalImg" class="ss-modal-img" alt="User payment screenshot" />
+      </div>
+      <div id="screenshotModalActions" class="ss-modal-actions"></div>
     </div>
   </div>
 
@@ -4683,6 +4868,131 @@
         return Number(total.toFixed(2));
       }
 
+      let pendingDepositScreenshotData = '';
+      let pendingDepositScreenshotSize = 0;
+      let isCompressingScreenshot = false;
+      let activeScreenshotDepId = '';
+
+      function isValidImageDataUrl(val) {
+        return typeof val === 'string' && /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(val);
+      }
+
+      function estimateDataUrlBytes(dataUrl) {
+        if (!dataUrl || typeof dataUrl !== 'string') return 0;
+        const comma = dataUrl.indexOf(',');
+        const b64 = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl;
+        const pad = b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0;
+        return Math.max(0, Math.floor((b64.length * 3) / 4) - pad);
+      }
+
+      function resetDepositScreenshotUI() {
+        pendingDepositScreenshotData = '';
+        pendingDepositScreenshotSize = 0;
+        const input = document.getElementById('depositScreenshot');
+        if (input) input.value = '';
+        const wrap = document.getElementById('depositScreenshotPreviewWrap');
+        if (wrap) wrap.classList.add('hidden');
+        const img = document.getElementById('depositScreenshotPreview');
+        if (img) img.removeAttribute('src');
+        const lbl = document.getElementById('depositScreenshotBtnLabel');
+        if (lbl) lbl.textContent = 'Tap to Upload Payment Screenshot';
+      }
+
+      function compressDepositScreenshot(file) {
+        return new Promise((resolve, reject) => {
+          if (!file || !file.type || !file.type.startsWith('image/')) {
+            reject(new Error('Please select a valid image file (JPG, PNG, or WebP).'));
+            return;
+          }
+          const objectUrl = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const natW = img.naturalWidth || img.width;
+              const natH = img.naturalHeight || img.height;
+              if (!natW || !natH) {
+                URL.revokeObjectURL(objectUrl);
+                reject(new Error('Could not read image dimensions.'));
+                return;
+              }
+              const renderAttempt = (maxW, quality) => {
+                const scale = natW > maxW ? (maxW / natW) : 1;
+                const w = Math.max(1, Math.round(natW * scale));
+                const h = Math.max(1, Math.round(natH * scale));
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(0, 0, w, h);
+                ctx.drawImage(img, 0, 0, w, h);
+                return canvas.toDataURL('image/jpeg', quality);
+              };
+
+              // Primary compression: max width 450px, JPEG quality 0.55 (~8-12 KB)
+              let dataUrl = renderAttempt(450, 0.55);
+              let bytes = estimateDataUrlBytes(dataUrl);
+
+              // Extra compaction fallback for very tall/noisy screenshots so Google Sheet sync stays fast
+              if (bytes > 16000) {
+                dataUrl = renderAttempt(380, 0.42);
+                bytes = estimateDataUrlBytes(dataUrl);
+              }
+              if (bytes > 22000) {
+                dataUrl = renderAttempt(320, 0.34);
+                bytes = estimateDataUrlBytes(dataUrl);
+              }
+
+              URL.revokeObjectURL(objectUrl);
+              resolve({ dataUrl, bytes });
+            } catch (err) {
+              URL.revokeObjectURL(objectUrl);
+              reject(err);
+            }
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(objectUrl);
+            reject(new Error('Failed to load image. Please choose another screenshot.'));
+          };
+          img.src = objectUrl;
+        });
+      }
+
+      async function handleDepositScreenshotChange(e) {
+        const file = e.target && e.target.files ? e.target.files[0] : null;
+        const errEl = document.getElementById('depositError');
+        if (errEl) errEl.classList.add('hidden');
+        if (!file) {
+          resetDepositScreenshotUI();
+          return;
+        }
+        isCompressingScreenshot = true;
+        const lbl = document.getElementById('depositScreenshotBtnLabel');
+        if (lbl) lbl.textContent = 'Compressing screenshot...';
+        try {
+          const { dataUrl, bytes } = await compressDepositScreenshot(file);
+          pendingDepositScreenshotData = dataUrl;
+          pendingDepositScreenshotSize = bytes;
+          const img = document.getElementById('depositScreenshotPreview');
+          if (img) img.src = dataUrl;
+          const nameEl = document.getElementById('depositScreenshotName');
+          if (nameEl) nameEl.textContent = file.name || 'Payment Screenshot';
+          const metaEl = document.getElementById('depositScreenshotMeta');
+          if (metaEl) metaEl.textContent = `Ready · Compressed to ${(bytes / 1024).toFixed(1)} KB`;
+          const wrap = document.getElementById('depositScreenshotPreviewWrap');
+          if (wrap) wrap.classList.remove('hidden');
+          if (lbl) lbl.textContent = 'Tap to Change Payment Screenshot';
+        } catch (err) {
+          resetDepositScreenshotUI();
+          if (errEl) {
+            errEl.textContent = err && err.message ? err.message : 'Invalid payment screenshot image.';
+            errEl.classList.remove('hidden');
+          }
+        } finally {
+          isCompressingScreenshot = false;
+        }
+      }
+
       function handleDepositSubmit(e) {
         e.preventDefault();
         const user = getCurrentUser();
@@ -4704,6 +5014,18 @@
           return;
         }
 
+        if (isCompressingScreenshot) {
+          errEl.textContent = 'Please wait a moment while your screenshot finishes compressing.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        if (!isValidImageDataUrl(pendingDepositScreenshotData)) {
+          errEl.textContent = 'Please upload a valid payment screenshot (SS) before submitting.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
         const deposits = getDeposits();
         if (deposits.some(d => d.utr === utr)) {
           errEl.textContent = 'This UTR number has already been submitted.';
@@ -4718,6 +5040,8 @@
           userMobile: user.mobile,
           amount: Number(amt.toFixed(2)),
           utr: utr,
+          screenshotData: pendingDepositScreenshotData,
+          screenshotSize: pendingDepositScreenshotSize,
           status: 'PENDING',
           bonusCredited: false,
           createdAt: new Date().toISOString(),
@@ -4725,7 +5049,8 @@
         });
         saveDeposits(deposits);
         document.getElementById('depositForm').reset();
-        toast('Deposit request submitted! Awaiting approval.', 'success');
+        resetDepositScreenshotUI();
+        toast('Deposit request submitted with screenshot! Awaiting approval.', 'success');
         renderWalletSection();
       }
 
@@ -6908,6 +7233,8 @@
         } else {
           depEl.innerHTML = filteredDeps.map(d => {
             const cls = d.status === 'APPROVED' ? 'status-approved' : d.status === 'REJECTED' ? 'status-rejected' : 'status-pending';
+            const hasSS = isValidImageDataUrl(d.screenshotData);
+            const ssSizeKb = hasSS ? ((d.screenshotSize || estimateDataUrlBytes(d.screenshotData)) / 1024).toFixed(1) : '';
             return `
               <div class="req-item">
                 <div class="req-item-top">
@@ -6920,6 +7247,18 @@
                     <div class="status-text ${cls}">${esc(d.status)}</div>
                   </div>
                 </div>
+                ${hasSS ? `
+                  <div class="dep-ss-row">
+                    <img src="${d.screenshotData}" alt="Payment screenshot for UTR ${esc(d.utr)}" class="dep-ss-thumb" data-dep-view-ss="${esc(d.id)}" />
+                    <div style="flex:1;min-width:0;">
+                      <div style="font-size:12px;font-weight:700;color:var(--text-primary);">Payment Screenshot</div>
+                      <div style="font-size:11px;color:var(--text-muted);" class="tabular">${ssSizeKb} KB · Tap to inspect full size</div>
+                    </div>
+                    <button type="button" class="btn-sm btn-yellow" data-dep-view-ss="${esc(d.id)}">View Payment SS</button>
+                  </div>
+                ` : `
+                  <div class="dep-ss-missing">No payment screenshot attached.</div>
+                `}
                 ${d.status === 'PENDING' ? `
                   <div class="req-actions">
                     <button type="button" class="btn-sm btn-green" data-dep-approve="${esc(d.id)}">Approve (Add Points + 20% Ref Bonus)</button>
@@ -6963,6 +7302,39 @@
             `;
           }).join('');
         }
+      }
+
+      function openScreenshotModal(depId) {
+        const dep = getDeposits().find(d => d.id === depId);
+        if (!dep || !isValidImageDataUrl(dep.screenshotData)) {
+          toast('Payment screenshot not available for this deposit.', 'warning');
+          return;
+        }
+        activeScreenshotDepId = dep.id;
+        const modal = document.getElementById('screenshotModal');
+        document.getElementById('screenshotModalTitle').textContent = `${dep.userName} · ₹ ${fmtMoney(dep.amount)}`;
+        document.getElementById('screenshotModalMeta').textContent = `Mobile: ${dep.userMobile} · UTR: ${dep.utr} · ${dep.status}`;
+        document.getElementById('screenshotModalImg').src = dep.screenshotData;
+        const actionsEl = document.getElementById('screenshotModalActions');
+        if (dep.status === 'PENDING') {
+          actionsEl.innerHTML = `
+            <button type="button" class="btn-sm btn-red" data-ss-modal-reject="${esc(dep.id)}" style="min-height:38px;padding:0 14px;">Reject</button>
+            <button type="button" class="btn-sm btn-green" data-ss-modal-approve="${esc(dep.id)}" style="min-height:38px;padding:0 14px;">Approve Deposit</button>
+          `;
+        } else {
+          actionsEl.innerHTML = '';
+        }
+        modal.classList.remove('hidden');
+      }
+
+      function closeScreenshotModal() {
+        activeScreenshotDepId = '';
+        const modal = document.getElementById('screenshotModal');
+        if (modal) modal.classList.add('hidden');
+        const img = document.getElementById('screenshotModalImg');
+        if (img) img.removeAttribute('src');
+        const actionsEl = document.getElementById('screenshotModalActions');
+        if (actionsEl) actionsEl.innerHTML = '';
       }
 
       function approveDeposit(depId) {
@@ -7289,6 +7661,12 @@
           btn.addEventListener('click', () => {
             document.getElementById('depositAmount').value = btn.getAttribute('data-dep');
           });
+        });
+        document.getElementById('depositScreenshot').addEventListener('change', handleDepositScreenshotChange);
+        document.getElementById('clearDepositScreenshotBtn').addEventListener('click', () => {
+          resetDepositScreenshotUI();
+          const errEl = document.getElementById('depositError');
+          if (errEl) errEl.classList.add('hidden');
         });
         document.getElementById('depositForm').addEventListener('submit', handleDepositSubmit);
         document.getElementById('withdrawMaxBtn').addEventListener('click', () => {
@@ -7624,6 +8002,8 @@
           refreshAdminAll();
         });
         document.getElementById('adminDepositsList').addEventListener('click', (e) => {
+          const ssBtn = e.target.closest('[data-dep-view-ss]');
+          if (ssBtn) return openScreenshotModal(ssBtn.getAttribute('data-dep-view-ss'));
           const appBtn = e.target.closest('[data-dep-approve]');
           if (appBtn) return approveDeposit(appBtn.getAttribute('data-dep-approve'));
           const rejBtn = e.target.closest('[data-dep-reject]');
@@ -7656,6 +8036,31 @@
           const fn = confirmCallback;
           closeConfirm();
           if (fn) fn();
+        });
+
+        // Screenshot Preview Modal (Admin)
+        document.getElementById('closeScreenshotModalBtn').addEventListener('click', closeScreenshotModal);
+        document.getElementById('screenshotModal').addEventListener('click', (e) => {
+          if (e.target.id === 'screenshotModal') closeScreenshotModal();
+        });
+        document.getElementById('screenshotModalActions').addEventListener('click', (e) => {
+          const appBtn = e.target.closest('[data-ss-modal-approve]');
+          if (appBtn) {
+            const depId = appBtn.getAttribute('data-ss-modal-approve');
+            closeScreenshotModal();
+            return approveDeposit(depId);
+          }
+          const rejBtn = e.target.closest('[data-ss-modal-reject]');
+          if (rejBtn) {
+            const depId = rejBtn.getAttribute('data-ss-modal-reject');
+            closeScreenshotModal();
+            return rejectDeposit(depId);
+          }
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && !document.getElementById('screenshotModal').classList.contains('hidden')) {
+            closeScreenshotModal();
+          }
         });
 
         // Real-time Cross-Tab Sync (Admin Tab <-> User Tab)
