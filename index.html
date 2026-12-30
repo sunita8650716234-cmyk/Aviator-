@@ -2140,29 +2140,31 @@
       color: var(--text-muted);
       margin-top: 2px;
     }
-    .dep-ss-row {
+    .dep-ss-wrap {
+      margin: 10px 0 4px;
+    }
+    .dep-ss-label {
       display: flex;
       align-items: center;
-      gap: 10px;
-      margin-top: 10px;
-      padding: 8px;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+    .dep-ss-full-img {
+      width: 100%;
+      max-height: 420px;
+      object-fit: contain;
+      background: #000000;
       border-radius: 10px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid var(--border);
+      border: 1px solid #3A3B3C;
+      margin: 10px 0;
+      display: block;
+      cursor: zoom-in;
+      transition: border-color 0.16s ease;
     }
-    .dep-ss-thumb {
-      width: 48px;
-      height: 48px;
-      border-radius: 8px;
-      object-fit: cover;
-      border: 1px solid rgba(255, 214, 0, 0.45);
-      background: #0A0B0E;
-      cursor: pointer;
-      flex-shrink: 0;
-      transition: transform 0.15s ease, border-color 0.15s ease;
-    }
-    .dep-ss-thumb:hover {
-      transform: scale(1.05);
+    .dep-ss-full-img:hover {
       border-color: var(--yellow);
     }
     .dep-ss-missing {
@@ -2171,45 +2173,57 @@
       color: var(--text-muted);
       font-style: italic;
     }
+    #screenshotModal {
+      padding: 8px;
+      background: rgba(0, 0, 0, 0.94);
+    }
     .ss-modal-card {
-      width: 100%;
-      max-width: 520px;
-      max-height: 90vh;
+      width: 96vw;
+      max-width: 96vw;
+      height: 96vh;
+      max-height: 96vh;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 8px;
+      padding: 10px 12px;
+      background: #050608;
+      border-color: #3A3B3C;
     }
     .ss-modal-header {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
       gap: 12px;
+      flex-shrink: 0;
     }
     .ss-modal-body {
-      background: #0A0B0E;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 8px;
+      background: #000000;
+      border: 1px solid #3A3B3C;
+      border-radius: 10px;
+      padding: 4px;
       overflow: auto;
       display: flex;
       align-items: center;
       justify-content: center;
-      max-height: 64vh;
+      flex: 1;
+      min-height: 0;
     }
     .ss-modal-img {
       display: block;
-      max-width: 100%;
-      max-height: 60vh;
-      width: auto;
-      height: auto;
       object-fit: contain;
-      border-radius: 8px;
+      width: 95vw;
+      height: 90vh;
+      max-width: 100%;
+      max-height: 100%;
+      border-radius: 6px;
+      cursor: zoom-out;
     }
     .ss-modal-actions {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
       justify-content: flex-end;
+      flex-shrink: 0;
     }
   </style>
 </head>
@@ -7233,8 +7247,9 @@
         } else {
           depEl.innerHTML = filteredDeps.map(d => {
             const cls = d.status === 'APPROVED' ? 'status-approved' : d.status === 'REJECTED' ? 'status-rejected' : 'status-pending';
-            const hasSS = isValidImageDataUrl(d.screenshotData);
-            const ssSizeKb = hasSS ? ((d.screenshotSize || estimateDataUrlBytes(d.screenshotData)) / 1024).toFixed(1) : '';
+            const ssData = d.screenshotData || d.screenshot || '';
+            const hasSS = isValidImageDataUrl(ssData);
+            const ssSizeKb = hasSS ? ((d.screenshotSize || estimateDataUrlBytes(ssData)) / 1024).toFixed(1) : '';
             return `
               <div class="req-item">
                 <div class="req-item-top">
@@ -7248,13 +7263,12 @@
                   </div>
                 </div>
                 ${hasSS ? `
-                  <div class="dep-ss-row">
-                    <img src="${d.screenshotData}" alt="Payment screenshot for UTR ${esc(d.utr)}" class="dep-ss-thumb" data-dep-view-ss="${esc(d.id)}" />
-                    <div style="flex:1;min-width:0;">
-                      <div style="font-size:12px;font-weight:700;color:var(--text-primary);">Payment Screenshot</div>
-                      <div style="font-size:11px;color:var(--text-muted);" class="tabular">${ssSizeKb} KB · Tap to inspect full size</div>
+                  <div class="dep-ss-wrap">
+                    <div class="dep-ss-label">
+                      <span>Payment Screenshot</span>
+                      <span class="tabular" style="color:var(--text-muted);">${ssSizeKb} KB · Tap image to zoom</span>
                     </div>
-                    <button type="button" class="btn-sm btn-yellow" data-dep-view-ss="${esc(d.id)}">View Payment SS</button>
+                    <img src="${ssData}" alt="Payment screenshot for UTR ${esc(d.utr)}" class="dep-ss-full-img" data-dep-view-ss="${esc(d.id)}" />
                   </div>
                 ` : `
                   <div class="dep-ss-missing">No payment screenshot attached.</div>
@@ -7306,7 +7320,8 @@
 
       function openScreenshotModal(depId) {
         const dep = getDeposits().find(d => d.id === depId);
-        if (!dep || !isValidImageDataUrl(dep.screenshotData)) {
+        const ssData = dep ? (dep.screenshotData || dep.screenshot || '') : '';
+        if (!dep || !isValidImageDataUrl(ssData)) {
           toast('Payment screenshot not available for this deposit.', 'warning');
           return;
         }
@@ -7314,7 +7329,7 @@
         const modal = document.getElementById('screenshotModal');
         document.getElementById('screenshotModalTitle').textContent = `${dep.userName} · ₹ ${fmtMoney(dep.amount)}`;
         document.getElementById('screenshotModalMeta').textContent = `Mobile: ${dep.userMobile} · UTR: ${dep.utr} · ${dep.status}`;
-        document.getElementById('screenshotModalImg').src = dep.screenshotData;
+        document.getElementById('screenshotModalImg').src = ssData;
         const actionsEl = document.getElementById('screenshotModalActions');
         if (dep.status === 'PENDING') {
           actionsEl.innerHTML = `
@@ -8043,6 +8058,7 @@
         document.getElementById('screenshotModal').addEventListener('click', (e) => {
           if (e.target.id === 'screenshotModal') closeScreenshotModal();
         });
+        document.getElementById('screenshotModalImg').addEventListener('click', closeScreenshotModal);
         document.getElementById('screenshotModalActions').addEventListener('click', (e) => {
           const appBtn = e.target.closest('[data-ss-modal-approve]');
           if (appBtn) {
