@@ -2140,49 +2140,32 @@
       color: var(--text-muted);
       margin-top: 2px;
     }
-    .dep-utr-ss-row {
+    .dep-ss-wrap {
+      margin: 10px 0 6px;
+    }
+    .dep-ss-label {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-top: 8px;
-    }
-    .dep-ss-inline {
-      display: inline-flex;
-      align-items: center;
       gap: 8px;
-      flex-wrap: wrap;
+      margin-bottom: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
     }
-    .dep-ss-thumb {
-      max-height: 70px;
-      width: auto;
-      max-width: 110px;
-      display: block;
+    .dep-ss-full-img {
+      width: 100%;
+      max-height: 400px;
       object-fit: contain;
       background: #000000;
-      border-radius: 8px;
+      border-radius: 10px;
       border: 1px solid #3A3B3C;
-      cursor: pointer;
-      flex-shrink: 0;
-      transition: transform 0.15s ease, border-color 0.15s ease;
+      display: block;
+      cursor: zoom-in;
+      transition: border-color 0.15s ease;
     }
-    .dep-ss-thumb:hover {
-      transform: scale(1.04);
+    .dep-ss-full-img:hover {
       border-color: #FFD600;
-    }
-    .btn-ss-view {
-      background: linear-gradient(135deg, #2563EB, #3B82F6);
-      color: #FFFFFF;
-      border: 1px solid rgba(255, 214, 0, 0.55);
-      box-shadow: 0 2px 10px rgba(37, 99, 235, 0.35);
-      font-weight: 800;
-      letter-spacing: 0.01em;
-      white-space: nowrap;
-      cursor: pointer;
-    }
-    .btn-ss-view:hover {
-      filter: brightness(1.08);
     }
     .dep-ss-missing {
       margin-top: 6px;
@@ -3676,9 +3659,17 @@
       function getUsers() { return readJSON(KEYS.users, []); }
       function saveUsers(users) { writeJSON(KEYS.users, users); if (!isHydratingFromApi) pushDatabaseToAPI('users'); }
       function getDeposits() { return readJSON(KEYS.deposits, []); }
-      function saveDeposits(list) { writeJSON(KEYS.deposits, list); if (!isHydratingFromApi) pushDatabaseToAPI('deposits'); }
+      function saveDeposits(list) {
+        const trimmed = Array.isArray(list) ? list.slice(0, 15) : [];
+        writeJSON(KEYS.deposits, trimmed);
+        if (!isHydratingFromApi) pushDatabaseToAPI('deposits');
+      }
       function getWithdrawals() { return readJSON(KEYS.withdrawals, []); }
-      function saveWithdrawals(list) { writeJSON(KEYS.withdrawals, list); if (!isHydratingFromApi) pushDatabaseToAPI('withdrawals'); }
+      function saveWithdrawals(list) {
+        const trimmed = Array.isArray(list) ? list.slice(0, 15) : [];
+        writeJSON(KEYS.withdrawals, trimmed);
+        if (!isHydratingFromApi) pushDatabaseToAPI('withdrawals');
+      }
       function getBets() { return readJSON(KEYS.bets, []); }
       function saveBets(list) { writeJSON(KEYS.bets, list); if (!isHydratingFromApi) pushDatabaseToAPI('bets'); }
       function getHistory() { return readJSON(KEYS.history, DEFAULT_HISTORY.slice()); }
@@ -3861,19 +3852,26 @@
             qrCodeUrl: settings.qrCodeUrl || '',
             qrIsDataUrl: Boolean(settings.qrIsDataUrl)
           },
-          depositRequests: getDeposits().map(d => {
+          depositRequests: getDeposits().slice(0, 15).map(d => {
             if (!d || typeof d !== 'object') return d;
             const copy = Object.assign({}, d);
+            // Strip screenshots from already-processed deposits to keep Google Sheet A1 well below 50,000 chars
+            if (copy.status === 'APPROVED' || copy.status === 'REJECTED') {
+              delete copy.screenshot;
+              delete copy.screenshotData;
+              delete copy.screenshotSize;
+              return copy;
+            }
             const ss = copy.screenshot || copy.screenshotData || '';
             if (ss) {
               copy.screenshot = ss;
-              delete copy.screenshotData; // avoid duplicating base64 string inside Google Sheet cell
+              delete copy.screenshotData;
             }
             return copy;
           }),
-          withdrawRequests: getWithdrawals(),
+          withdrawRequests: getWithdrawals().slice(0, 15),
           multiplierHistory: getHistory(),
-          betHistory: getBets().slice(0, 100),
+          betHistory: getBets().slice(0, 50),
           soundConfig: soundConfigPayload,
           scheduledTime: getFlightConfig().scheduledTime || '',
           scheduledCrashMultiplier: getFlightConfig().scheduledCrashMultiplier || null,
@@ -3884,8 +3882,10 @@
 
       function buildSafeCloudPayload() {
         const payload = buildCloudDatabasePayload();
-        // Guard against Google Sheet 50,000-character single-cell limit:
-        // preserve all PENDING deposit screenshots first; drop screenshots only from oldest processed deposits if needed.
+        // Hard safety guard below Google Sheet's 50,000-character single-cell limit
+        if (JSON.stringify(payload).length > 48000 && Array.isArray(payload.betHistory)) {
+          payload.betHistory = payload.betHistory.slice(0, 20);
+        }
         if (JSON.stringify(payload).length > 48000 && Array.isArray(payload.depositRequests)) {
           for (let i = payload.depositRequests.length - 1; i >= 0; i--) {
             const dep = payload.depositRequests[i];
@@ -4994,22 +4994,32 @@
                 return canvas.toDataURL('image/jpeg', quality);
               };
 
-              // Primary compression: max width 450px, JPEG quality 0.55 (~8-12 KB)
-              let dataUrl = renderAttempt(450, 0.55);
-              let bytes = estimateDataUrlBytes(dataUrl);
+              // Ultra-light compression: maxWidth = 320px, JPEG quality = 0.35 (~4 KB / < 6,000 chars)
+              const MAX_CHARS = 6000;
+              let dataUrl = renderAttempt(320, 0.35);
 
-              // Extra compaction fallback for very tall/noisy screenshots so Google Sheet sync stays fast
-              if (bytes > 16000) {
-                dataUrl = renderAttempt(380, 0.42);
-                bytes = estimateDataUrlBytes(dataUrl);
+              // Strict under-6,000-character guarantee for Google Sheet A1 cell safety
+              const fallbacks = [
+                [320, 0.28],
+                [280, 0.28],
+                [280, 0.22],
+                [240, 0.22],
+                [220, 0.18],
+                [200, 0.16]
+              ];
+              for (const [fw, fq] of fallbacks) {
+                if (dataUrl.length < MAX_CHARS) break;
+                dataUrl = renderAttempt(fw, fq);
               }
-              if (bytes > 22000) {
-                dataUrl = renderAttempt(320, 0.34);
-                bytes = estimateDataUrlBytes(dataUrl);
+              if (dataUrl.length >= MAX_CHARS) {
+                URL.revokeObjectURL(objectUrl);
+                reject(new Error('Screenshot is too complex to compress under 6,000 chars. Please crop to the payment receipt.'));
+                return;
               }
+              const bytes = estimateDataUrlBytes(dataUrl);
 
               URL.revokeObjectURL(objectUrl);
-              resolve({ dataUrl, bytes });
+              resolve({ dataUrl, bytes, chars: dataUrl.length });
             } catch (err) {
               URL.revokeObjectURL(objectUrl);
               reject(err);
@@ -5035,7 +5045,7 @@
         const lbl = document.getElementById('depositScreenshotBtnLabel');
         if (lbl) lbl.textContent = 'Compressing screenshot...';
         try {
-          const { dataUrl, bytes } = await compressDepositScreenshot(file);
+          const { dataUrl, bytes, chars } = await compressDepositScreenshot(file);
           pendingDepositScreenshotData = dataUrl;
           pendingDepositScreenshotSize = bytes;
           const img = document.getElementById('depositScreenshotPreview');
@@ -5043,7 +5053,7 @@
           const nameEl = document.getElementById('depositScreenshotName');
           if (nameEl) nameEl.textContent = file.name || 'Payment Screenshot';
           const metaEl = document.getElementById('depositScreenshotMeta');
-          if (metaEl) metaEl.textContent = `Ready · Compressed to ${(bytes / 1024).toFixed(1)} KB`;
+          if (metaEl) metaEl.textContent = `Ready · ${(bytes / 1024).toFixed(1)} KB (${chars.toLocaleString()} chars)`;
           const wrap = document.getElementById('depositScreenshotPreviewWrap');
           if (wrap) wrap.classList.remove('hidden');
           if (lbl) lbl.textContent = 'Tap to Change Payment Screenshot';
@@ -7300,28 +7310,30 @@
             const cls = d.status === 'APPROVED' ? 'status-approved' : d.status === 'REJECTED' ? 'status-rejected' : 'status-pending';
             const ssData = normalizeDepositScreenshot(d);
             const hasSS = isValidImageDataUrl(ssData);
+            const ssSizeKb = hasSS ? ((d.screenshotSize || estimateDataUrlBytes(ssData)) / 1024).toFixed(1) : '';
             return `
               <div class="req-item">
                 <div class="req-item-top">
                   <div style="min-width:0;flex:1;">
                     <div style="font-weight:700;">${esc(d.userName)} <span class="tabular" style="color:var(--text-secondary);font-weight:500;">(${esc(d.userMobile)})</span></div>
-                    <div class="dep-utr-ss-row">
-                      <div style="font-size:12px;color:var(--text-muted);" class="tabular">UTR: <strong style="color:var(--text-primary);">${esc(d.utr)}</strong> · ${esc(fmtDate(d.createdAt))}</div>
-                      ${hasSS ? `
-                        <div class="dep-ss-inline">
-                          <img src="${ssData}" alt="Payment screenshot for UTR ${esc(d.utr)}" class="dep-ss-thumb" data-dep-view-ss="${esc(d.id)}" />
-                          <button type="button" class="btn-sm btn-ss-view" data-dep-view-ss="${esc(d.id)}">View Payment SS</button>
-                        </div>
-                      ` : `
-                        <span class="dep-ss-missing">No payment SS attached</span>
-                      `}
-                    </div>
+                    <div style="font-size:12px;color:var(--text-muted);" class="tabular">UTR: <strong style="color:var(--text-primary);">${esc(d.utr)}</strong> · ${esc(fmtDate(d.createdAt))}</div>
                   </div>
                   <div style="text-align:right;flex-shrink:0;">
                     <div class="tabular" style="font-size:16px;font-weight:800;color:var(--yellow);">₹ ${fmtMoney(d.amount)}</div>
                     <div class="status-text ${cls}">${esc(d.status)}</div>
                   </div>
                 </div>
+                ${hasSS ? `
+                  <div class="dep-ss-wrap">
+                    <div class="dep-ss-label">
+                      <span>Payment Screenshot</span>
+                      <span class="tabular" style="color:var(--text-muted);">${ssSizeKb} KB · Tap image to zoom</span>
+                    </div>
+                    <img src="${ssData}" alt="Payment screenshot for UTR ${esc(d.utr)}" class="dep-ss-full-img" data-dep-view-ss="${esc(d.id)}" />
+                  </div>
+                ` : `
+                  <div class="dep-ss-missing">${d.status === 'PENDING' ? 'No payment screenshot attached.' : 'Screenshot cleared after processing to save storage.'}</div>
+                `}
                 ${d.status === 'PENDING' ? `
                   <div class="req-actions">
                     <button type="button" class="btn-sm btn-green" data-dep-approve="${esc(d.id)}">Approve (Add Points + 20% Ref Bonus)</button>
@@ -7457,6 +7469,9 @@
 
         dep.status = 'APPROVED';
         dep.processedAt = new Date().toISOString();
+        delete dep.screenshot;
+        delete dep.screenshotData;
+        delete dep.screenshotSize;
         saveUsers(users);
         saveDeposits(deps);
         toast('Deposit approved: ₹ ' + fmtMoney(amt) + refBonusSummary, 'success');
@@ -7469,6 +7484,9 @@
         if (!dep || dep.status !== 'PENDING') return;
         dep.status = 'REJECTED';
         dep.processedAt = new Date().toISOString();
+        delete dep.screenshot;
+        delete dep.screenshotData;
+        delete dep.screenshotSize;
         saveDeposits(deps);
         toast('Deposit request rejected.', 'warning');
         refreshAdminAll();
