@@ -2225,6 +2225,44 @@
       justify-content: flex-end;
       flex-shrink: 0;
     }
+
+    /* Referral-Gated Withdrawal Status Box */
+    .wd-ref-gate-box {
+      margin-bottom: 14px;
+      padding: 12px 13px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 214, 0, 0.35);
+      background: rgba(255, 214, 0, 0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .wd-ref-gate-status {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--yellow);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .wd-ref-gate-rules {
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: var(--text-secondary);
+    }
+    .wd-ref-gate-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .form-error.wd-lock-alert {
+      border: 1px solid rgba(239, 68, 68, 0.7);
+      background: rgba(220, 38, 38, 0.16);
+      color: #FCA5A5;
+      font-weight: 700;
+      line-height: 1.45;
+    }
   </style>
 </head>
 <body>
@@ -2644,6 +2682,15 @@
                 <h3 class="card-title">Cash Out Points</h3>
                 <div class="card-subtitle">Single: ₹500–₹1,000 | Daily Limit: ₹1,500</div>
               </div>
+            </div>
+
+            <div id="withdrawRefGateBox" class="wd-ref-gate-box" aria-live="polite">
+              <div class="wd-ref-gate-status">
+                <span id="withdrawRefGateHeadline" class="tabular">Your Referrals: 0 Joined | 0 Deposited</span>
+                <span id="withdrawRefGateTierBadge" style="font-size:11px;font-weight:700;color:var(--text-primary);background:rgba(255,255,255,0.08);padding:2px 8px;border-radius:999px;" class="tabular">Withdrawn: ₹ 0.00</span>
+              </div>
+              <div class="wd-ref-gate-rules tabular">₹500 = 10 Referrals &amp; 6 Deposits | ₹1,000 = 20 Referrals &amp; 12 Deposits | ₹1,500 = 30 Referrals &amp; 18 Deposits</div>
+              <div id="withdrawRefGateSub" class="wd-ref-gate-sub tabular">Every ₹500 withdrawn requires +10 Referrals &amp; +6 Depositing Users.</div>
             </div>
 
             <form id="withdrawForm" novalidate>
@@ -4814,6 +4861,26 @@
         const dailyLeftEl = document.getElementById('withdrawDailyRemaining');
         if (dailyLeftEl) dailyLeftEl.textContent = '₹ ' + fmtMoney(dailyLeft);
 
+        const refStats = getUserReferralStats(user);
+        const alreadyWithdrawn = getCumulativeWithdrawnTotal(user.mobile);
+        const headlineEl = document.getElementById('withdrawRefGateHeadline');
+        if (headlineEl) {
+          headlineEl.textContent = `Your Referrals: ${refStats.totalReferrals} Joined | ${refStats.depositingReferrals} Deposited`;
+        }
+        const badgeEl = document.getElementById('withdrawRefGateTierBadge');
+        if (badgeEl) {
+          badgeEl.textContent = `Withdrawn: ₹ ${fmtMoney(alreadyWithdrawn)}`;
+        }
+        const subEl = document.getElementById('withdrawRefGateSub');
+        if (subEl) {
+          const nextReq = getWithdrawTierRequirement(alreadyWithdrawn, WITHDRAW_MIN);
+          const unlocked = refStats.totalReferrals >= nextReq.reqRefs && refStats.depositingReferrals >= nextReq.reqDeposits;
+          subEl.textContent = unlocked
+            ? `Next ₹${nextReq.tierAmount.toLocaleString('en-IN')} tier unlocked! (Needs ${nextReq.reqRefs} Referrals & ${nextReq.reqDeposits} Deposits)`
+            : `Next ₹${nextReq.tierAmount.toLocaleString('en-IN')} tier locked — need ${Math.max(0, nextReq.reqRefs - refStats.totalReferrals)} more Referrals & ${Math.max(0, nextReq.reqDeposits - refStats.depositingReferrals)} more Deposits.`;
+          subEl.style.color = unlocked ? '#4ADE80' : '#FCA5A5';
+        }
+
         const wds = getWithdrawals().filter(w => w.userMobile === user.mobile);
         const wdListEl = document.getElementById('userWithdrawalsList');
         if (wds.length === 0) {
@@ -5129,6 +5196,53 @@
         renderWalletSection();
       }
 
+      function getUserReferralStats(user) {
+        if (!user || !user.myReferralCode) {
+          return { totalReferrals: 0, depositingReferrals: 0 };
+        }
+        const myCode = String(user.myReferralCode).trim().toUpperCase();
+        const allUsers = getUsers();
+        const referredUsers = allUsers.filter(u =>
+          u &&
+          u.mobile !== user.mobile &&
+          String(u.referredBy || '').trim().toUpperCase() === myCode
+        );
+        const approvedDeposits = getDeposits().filter(d => d && d.status === 'APPROVED');
+        const approvedMobiles = new Set(approvedDeposits.map(d => String(d.userMobile || '').trim()).filter(Boolean));
+        const approvedUserIds = new Set(approvedDeposits.map(d => String(d.userId || '').trim()).filter(Boolean));
+        const uniqueDepositing = new Set();
+        referredUsers.forEach(friend => {
+          const mob = String(friend.mobile || '').trim();
+          const fid = String(friend.id || '').trim();
+          if ((mob && approvedMobiles.has(mob)) || (fid && approvedUserIds.has(fid))) {
+            uniqueDepositing.add(mob || fid);
+          }
+        });
+        return {
+          totalReferrals: referredUsers.length,
+          depositingReferrals: uniqueDepositing.size
+        };
+      }
+
+      function getCumulativeWithdrawnTotal(userMobile) {
+        const total = getWithdrawals()
+          .filter(w => w && w.userMobile === userMobile && (w.status === 'PENDING' || w.status === 'PAID'))
+          .reduce((sum, w) => sum + (Number(w.amount) || 0), 0);
+        return Number(total.toFixed(2));
+      }
+
+      function getWithdrawTierRequirement(alreadyWithdrawnAmount, currentWithdrawAmount) {
+        const cumulativeTotal = Number(((Number(alreadyWithdrawnAmount) || 0) + (Number(currentWithdrawAmount) || 0)).toFixed(2));
+        const tier = Math.max(1, Math.ceil(cumulativeTotal / 500 - 1e-9));
+        return {
+          tier,
+          tierAmount: tier * 500,
+          cumulativeTotal,
+          reqRefs: tier * 10,
+          reqDeposits: tier * 6
+        };
+      }
+
       function handleWithdrawSubmit(e) {
         e.preventDefault();
         const user = getCurrentUser();
@@ -5137,6 +5251,7 @@
         const payout = document.getElementById('withdrawPayout').value.trim();
         const errEl = document.getElementById('withdrawError');
         errEl.classList.add('hidden');
+        errEl.classList.remove('wd-lock-alert');
 
         if (!Number.isFinite(amt) || amt < WITHDRAW_MIN || amt > WITHDRAW_MAX) {
           errEl.textContent = 'Single withdrawal must be between ₹500 and ₹1,000.';
@@ -5158,17 +5273,30 @@
           return;
         }
 
+        // Strict Tiered Referral-Gated Withdrawal Check (blocks before balance deduction)
+        const refStats = getUserReferralStats(user);
+        const alreadyWithdrawn = getCumulativeWithdrawnTotal(user.mobile);
+        const tierReq = getWithdrawTierRequirement(alreadyWithdrawn, amt);
+        if (refStats.totalReferrals < tierReq.reqRefs || refStats.depositingReferrals < tierReq.reqDeposits) {
+          const lockMsg = `Withdrawal Locked! To withdraw ₹${tierReq.tierAmount.toLocaleString('en-IN')}, you need at least ${tierReq.reqRefs} Referrals and ${tierReq.reqDeposits} Depositing Users. (Current: ${refStats.totalReferrals} Referrals, ${refStats.depositingReferrals} Deposits)`;
+          errEl.textContent = lockMsg;
+          errEl.classList.add('wd-lock-alert');
+          errEl.classList.remove('hidden');
+          toast(lockMsg, 'error');
+          return;
+        }
+
         if (amt > user.balance) {
           errEl.textContent = 'Insufficient balance. Maximum available: ₹ ' + fmtMoney(user.balance);
           errEl.classList.remove('hidden');
           return;
         }
 
-      if (payout.length < 5) {
-        errEl.textContent = 'Please enter your valid UPI ID or bank details.';
-        errEl.classList.remove('hidden');
-        return;
-      }
+        if (payout.length < 5) {
+          errEl.textContent = 'Please enter your valid UPI ID or bank details.';
+          errEl.classList.remove('hidden');
+          return;
+        }
 
       // IMMEDIATELY deduct withdrawal amount from user's Wallet balance
       updateUserRecord(user.mobile, (u) => {
